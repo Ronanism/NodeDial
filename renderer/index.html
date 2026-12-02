@@ -1,0 +1,2486 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title></title>
+<style>
+  :root {
+    --panel-bg: #F4F3EF;
+    --panel-surface: #FFFFFF;
+    --panel-recess: #EAE8E1;
+    --border: #DCD9D0;
+    --border-strong: #C6C2B7;
+    --ink: #1C1C1A;
+    --ink-secondary: #57554E;
+    --ink-muted: #7C796F;
+    --signal-orange: #E34817;
+    --signal-orange-soft: #FCECE6;
+    --mid-amber: #2F855A;
+    --mid-amber-soft: #E6F4EC;
+    --low-slate: #7C796F;
+    --low-slate-soft: #ECEAE3;
+    --done-moss: #3F6B4B;
+    --done-moss-soft: #E8F2EC;
+    --font-sans: "PingFang SC", "Microsoft YaHei UI", "Segoe UI", system-ui, -apple-system, sans-serif;
+    --font-mono: "JetBrains Mono", "Cascadia Mono", "Consolas", ui-monospace, monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    background: transparent;
+    overflow: hidden;
+    font-family: var(--font-sans);
+    color: var(--ink);
+    user-select: none;
+  }
+
+  .app-shell {
+    width: 100%;
+    height: 100%;
+    padding: 6px;
+    display: flex;
+  }
+
+  .hidden { display: none !important; }
+
+  .led-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--signal-orange);
+    box-shadow: 0 0 0 2px var(--signal-orange-soft);
+    flex-shrink: 0;
+  }
+  .led-dot.off { background: var(--done-moss); box-shadow: none; }
+
+  /* ================= COLLAPSED MINI WIDGET ================= */
+  .mini-widget {
+    position: relative;
+    isolation: isolate;
+    width: 100%;
+    align-self: flex-start;
+    background: var(--panel-bg);
+    border: 1px solid var(--border-strong);
+    border-radius: 14px;
+    box-shadow: 0 5px 16px rgba(24, 24, 22, 0.16);
+    overflow: hidden;
+  }
+  .mw-ink-horizon {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 82px;
+    z-index: 0;
+    pointer-events: none;
+    overflow: hidden;
+  }
+  .mw-ink-horizon svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  .mw-header, .mw-metrics, .mw-schedule, .mw-ink-spacer, .mw-footer {
+    position: relative;
+    z-index: 2;
+  }
+  .mw-ink-spacer {
+    height: 78px;
+    display: none;
+  }
+  .mini-widget.is-compact .mw-ink-spacer {
+    display: block;
+  }
+  .mini-widget.is-compact .mw-schedule {
+    display: none;
+  }
+
+  .mw-header {
+    height: 30px;
+    padding: 0 8px 0 12px;
+    background: rgba(234, 232, 225, 0.85);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    -webkit-app-region: drag;
+  }
+  .mw-title { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--ink); }
+  .mw-head-btns { display: flex; align-items: center; gap: 4px; -webkit-app-region: no-drag; }
+  .mw-expand-mini {
+    height: 22px;
+    padding: 0 8px;
+    border: none;
+    border-radius: 5px;
+    background: var(--ink);
+    color: #FFFFFF;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    transition: background 0.12s;
+  }
+  .mw-expand-mini:hover { background: var(--signal-orange); }
+  .win-ico-btn {
+    width: 22px;
+    height: 22px;
+    border-radius: 5px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--ink-secondary);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.12s;
+  }
+  .win-ico-btn:hover { background: var(--panel-surface); border-color: var(--border); color: var(--ink); }
+  .win-ico-btn.pinned { color: var(--signal-orange); background: var(--signal-orange-soft); border-color: rgba(227, 72, 23, 0.25); }
+
+  /* Ultra-Flat Single-Row 3-Column Metric Bar (待办 | 高优 | 本周) */
+  .mw-metrics {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    margin: 8px 10px 4px;
+    border: 1px solid rgba(219, 216, 206, 0.85);
+    border-radius: 10px;
+    overflow: hidden;
+    background: rgba(255, 255, 255, 0.82);
+  }
+  .mw-cell {
+    padding: 8px 6px;
+    display: flex;
+    flex-direction: row;
+    align-items: baseline;
+    justify-content: center;
+    gap: 6px;
+    border-right: 1px solid rgba(219, 216, 206, 0.7);
+    transition: background 0.12s;
+  }
+  .mw-cell:last-child { border-right: none; }
+  .mw-cell-label { font-size: 11px; color: var(--ink-muted); letter-spacing: 0.02em; }
+  .mw-cell-val { font-family: var(--font-mono); font-size: 18px; font-weight: 700; line-height: 1; letter-spacing: -0.02em; color: var(--ink); }
+  .mw-cell.high .mw-cell-val { color: var(--signal-orange); }
+  .mw-cell.week { cursor: pointer; }
+  .mw-cell.week:hover { background: var(--panel-bg); }
+  .mw-cell.week .mw-cell-val { color: #365B77; }
+
+  /* Airy Today-Only Focus Section */
+  .mw-schedule {
+    padding: 10px 12px 76px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    background: transparent;
+  }
+  .mw-group-head { display: flex; align-items: center; justify-content: space-between; padding: 0 2px; }
+  .mw-group-title { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--ink-secondary); }
+  .mw-pill-count {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: var(--panel-recess);
+    color: var(--ink-secondary);
+  }
+  .mw-pill-count.today { background: var(--signal-orange-soft); color: var(--signal-orange); }
+  .mw-group-more { font-size: 11px; color: var(--ink-muted); }
+
+  .mw-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 10px;
+    background: rgba(255, 255, 255, 0.86);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    cursor: pointer;
+    backdrop-filter: blur(4px);
+    transition: border-color 0.12s;
+  }
+  .mw-item:hover { border-color: var(--signal-orange); }
+  .mw-item-bar { width: 4px; height: 14px; border-radius: 2px; background: var(--low-slate); flex-shrink: 0; }
+  .mw-item[data-priority="high"] .mw-item-bar { background: var(--signal-orange); }
+  .mw-item[data-priority="medium"] .mw-item-bar { background: var(--mid-amber); }
+  .mw-item[data-priority="low"] .mw-item-bar { background: #B8B5AC; }
+  .mw-item-text { font-size: 13px; color: var(--ink); flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mw-item-date { font-family: var(--font-mono); font-size: 11px; color: var(--signal-orange); flex-shrink: 0; }
+  .mw-item-check { width: 14px; height: 14px; border-radius: 3px; border: 1.5px solid var(--border-strong); flex-shrink: 0; }
+  .mw-item:hover .mw-item-check { border-color: var(--ink); }
+  .mw-empty {
+    padding: 12px 10px;
+    text-align: center;
+    font-size: 12px;
+    color: var(--ink-muted);
+    background: rgba(255, 255, 255, 0.55);
+    border: 1px dashed var(--border);
+    border-radius: 6px;
+  }
+
+  .mw-footer {
+    padding: 8px 12px;
+    background: rgba(244, 243, 239, 0.42);
+    border-top: 1px solid rgba(219, 216, 206, 0.55);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .mw-mem-hint { font-family: var(--font-mono); font-size: 11px; color: var(--ink-muted); }
+  .mw-expand-btn {
+    height: 30px;
+    padding: 0 13px;
+    border: none;
+    border-radius: 6px;
+    background: var(--ink);
+    color: #FFFFFF;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .mw-expand-btn:hover { background: var(--signal-orange); }
+
+  /* ================= EXPANDED FLOATING PANEL ================= */
+  .floating-panel {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    background: var(--panel-bg);
+    border: 1px solid var(--border-strong);
+    border-radius: 14px;
+    box-shadow: 0 6px 18px rgba(24, 24, 22, 0.16);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .panel-header {
+    height: 46px;
+    padding: 0 12px 0 14px;
+    background: var(--panel-bg);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+    gap: 8px;
+    -webkit-app-region: drag;
+  }
+
+  .ph-left { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+  .ph-brand { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; color: var(--ink); }
+  .ph-counters {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 9px;
+    background: var(--panel-recess);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 12px;
+    color: var(--ink-secondary);
+  }
+  .ph-counters strong { font-family: var(--font-mono); font-size: 13px; color: var(--ink); margin-left: 2px; }
+  .ph-counters .high-num { color: var(--signal-orange); }
+  .ph-sep { width: 1px; height: 12px; background: var(--border-strong); margin: 0 3px; }
+
+  .ph-controls { display: flex; align-items: center; gap: 8px; flex-shrink: 0; -webkit-app-region: no-drag; }
+
+  .hide-done-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 28px;
+    padding: 0 9px;
+    border-radius: 999px;
+    background: var(--panel-recess);
+    border: 1px solid var(--border);
+    cursor: pointer;
+    font-size: 12px;
+    color: var(--ink-secondary);
+    transition: border-color 0.14s, background 0.14s;
+  }
+  .hide-done-switch:hover { border-color: var(--border-strong); color: var(--ink); }
+  .pill-track { width: 30px; height: 16px; border-radius: 999px; background: #CCC8BD; position: relative; transition: background 0.16s ease; flex-shrink: 0; }
+  .pill-thumb { position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2); transition: transform 0.16s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .hide-done-switch.active { background: var(--done-moss-soft); border-color: rgba(63, 107, 75, 0.35); color: var(--done-moss); font-weight: 600; }
+  .hide-done-switch.active .pill-track { background: var(--done-moss); }
+  .hide-done-switch.active .pill-thumb { transform: translateX(14px); }
+
+  .collapse-btn { height: 28px; padding: 0 11px; border-radius: 6px; border: none; background: var(--ink); color: #FFFFFF; font-size: 12px; font-weight: 600; cursor: pointer; }
+  .collapse-btn:hover { background: var(--signal-orange); }
+
+  /* Interactive Draggable Mind-Map Canvas Viewport */
+  .mindmap-viewport {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+    background-color: var(--panel-bg);
+    background-image: radial-gradient(rgba(181, 177, 164, 0.5) 1px, transparent 1px);
+    background-size: 20px 20px;
+    cursor: grab;
+  }
+  .mindmap-viewport.panning { cursor: grabbing; }
+
+  .pan-layer {
+    position: absolute;
+    left: 0;
+    top: 0;
+    transform-origin: 0 0;
+    padding: 36px 52px;
+    will-change: transform;
+  }
+
+  .connector-svg { position: absolute; top: 0; left: 0; pointer-events: none; z-index: 1; overflow: visible; }
+  .tree-layout { position: relative; z-index: 2; display: flex; align-items: center; gap: 46px; }
+
+  /* Level 0: Root TODO */
+  .node-root {
+    width: 128px;
+    padding: 14px 14px;
+    background: var(--ink);
+    color: #FFFFFF;
+    border-radius: 12px;
+    flex-shrink: 0;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(24, 24, 22, 0.14);
+  }
+  .node-root.focused, .node-root.drop-into { outline: 2px solid var(--signal-orange); outline-offset: 3px; }
+  .node-root-title { font-family: var(--font-mono); font-size: 16px; font-weight: 700; letter-spacing: 0.04em; display: flex; align-items: center; justify-content: space-between; }
+  .node-root-sub { margin-top: 6px; font-size: 12px; color: #C7C4B9; font-family: var(--font-mono); white-space: nowrap; }
+  .root-add-btn {
+    width: 22px; height: 22px; border-radius: 5px;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    background: rgba(255, 255, 255, 0.1);
+    color: #FFFFFF; font-size: 14px; line-height: 1;
+    cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+  }
+  .root-add-btn:hover { background: var(--signal-orange); border-color: var(--signal-orange); }
+
+  /* 4-Level Tree Flex Layout: Root -> Category -> L1 -> L2 */
+  .cat-branches { display: flex; flex-direction: column; gap: 22px; }
+  .cat-row { display: flex; align-items: center; gap: 64px; }
+  .l1-branches { display: flex; flex-direction: column; gap: 14px; }
+  .l1-row { display: flex; align-items: center; gap: 64px; }
+  .l2-list { display: flex; flex-direction: column; gap: 8px; }
+
+  .task-node {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--panel-surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 7px 10px;
+    cursor: pointer;
+    transition: border-color 0.12s, box-shadow 0.12s, background 0.12s, opacity 0.12s;
+  }
+
+  /* Level 1: Category Node (莫兰迪重彩石板 · 深底白字 · 银白烫印水墨底纹) */
+  .task-node.cat-node {
+    width: 248px;
+    min-height: 46px;
+    flex-shrink: 0;
+    font-weight: 700;
+    padding: 10px 11px;
+    border-width: 1px;
+    border-radius: 12px;
+    background: linear-gradient(115deg, var(--cat-bg1, #615241) 0%, var(--cat-bg2, #514435) 100%);
+    border-color: var(--cat-border, #44392C);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 4px 12px rgba(24, 24, 22, 0.16);
+  }
+  .task-node.cat-node:hover { border-color: rgba(255, 255, 255, 0.32); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 6px 16px rgba(24, 24, 22, 0.22); }
+  .task-node.cat-node.focused { border-color: #F2E6D2; box-shadow: 0 0 0 2px rgba(242, 230, 210, 0.55), 0 6px 16px rgba(24, 24, 22, 0.22); }
+  .cat-art-clip {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    overflow: hidden;
+    pointer-events: none;
+    z-index: 0;
+  }
+  .cat-art-svg, .cat-veil {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  /* Crisp silver-white Origami Paper Plane & Slipstream on dark Morandi slate */
+  .cat-art-svg {
+    z-index: 0;
+    opacity: 0.52;
+  }
+  .cat-art-svg svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  .cat-veil {
+    z-index: 1;
+    background: linear-gradient(90deg, var(--cat-veil, rgba(97,82,65,0.82)) 0%, var(--cat-veil-mid, rgba(97,82,65,0.22)) 40%, transparent 68%);
+  }
+  .task-node.cat-node > :not(.cat-art-clip):not(.node-wing):not(.node-add-next-btn):not(.node-right-pill) {
+    position: relative;
+    z-index: 2;
+  }
+  .task-node.cat-node .drag-grip span { background: rgba(255, 255, 255, 0.7); }
+  .task-node.cat-node .cat-swatch {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--cat-accent, #DCD0C1);
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.2);
+    flex-shrink: 0;
+  }
+  .task-node.cat-node .node-check {
+    background: rgba(255, 255, 255, 0.14);
+    border-color: rgba(255, 255, 255, 0.5);
+  }
+  .task-node.cat-node .node-check:hover { border-color: #FFFFFF; }
+  .task-node.cat-node .node-check.locked { background: rgba(255, 255, 255, 0.06); border-color: rgba(255, 255, 255, 0.4); }
+  .task-node.cat-node.done .node-check { background: #7FB592; border-color: #7FB592; }
+  .task-node.cat-node .node-text {
+    color: #F7F5F0;
+    letter-spacing: 0.01em;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
+  }
+  .task-node.cat-node.done .node-text { color: rgba(247, 245, 240, 0.6); }
+  .task-node.cat-node .due-tag {
+    background: rgba(255, 255, 255, 0.84);
+    border: 1px solid rgba(25, 25, 23, 0.12);
+  }
+  /* Category Key Focus (金箔星芒 ✦ + 左缘光轨) */
+  .task-node.cat-node.is-key {
+    border: 1.5px solid rgba(240, 196, 120, 0.75);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 5px 16px rgba(160, 110, 40, 0.24);
+  }
+  .cat-edge-glow {
+    display: none;
+    position: absolute;
+    left: 0;
+    top: 6px;
+    bottom: 6px;
+    width: 3.5px;
+    border-radius: 0 4px 4px 0;
+    background: linear-gradient(180deg, #F6D08C 0%, #D9A048 100%);
+    z-index: 4;
+  }
+  .task-node.cat-node.is-key .cat-edge-glow { display: block; }
+  .cat-key-star {
+    display: none;
+    color: #F4C983;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+  }
+  .task-node.cat-node.is-key .cat-key-star { display: inline-flex; }
+  .key-toggle-btn {
+    height: 22px;
+    padding: 0 8px;
+    border-radius: 999px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--ink-secondary);
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    transition: all 0.14s ease;
+  }
+  .key-toggle-btn:hover { background: var(--panel-recess); color: var(--ink); }
+  .key-toggle-btn.active {
+    background: rgba(201, 61, 27, 0.12);
+    border-color: rgba(201, 61, 27, 0.28);
+    color: #C93D1B;
+  }
+  .key-toggle-btn.just-popped { animation: wingPop 0.34s cubic-bezier(0.2, 1.4, 0.4, 1); }
+
+  /* Level 2: L1 Task Node */
+  .task-node.l1-node {
+    width: 256px;
+    flex-shrink: 0;
+    font-weight: 600;
+    padding: 9px 10px;
+  }
+
+  /* Level 3: L2 Subtask Node */
+  .task-node.l2-node {
+    width: 296px;
+    flex-shrink: 0;
+  }
+
+  .task-node:hover { border-color: var(--border-strong); box-shadow: 0 3px 10px rgba(24, 24, 22, 0.07); z-index: 40; }
+  .task-node.focused { border-color: var(--signal-orange); box-shadow: 0 0 0 2px var(--signal-orange-soft); z-index: 12; }
+  .task-node.done { opacity: 0.7; }
+  .task-node:not(.cat-node).done { background: var(--panel-recess); }
+  .task-node.done .node-text { text-decoration: line-through; color: var(--ink-muted); }
+  .task-node.dragging { opacity: 0.35; }
+
+  /* High-Sensitivity Magnetic Snap Indicators */
+  .task-node.drop-into {
+    border-color: var(--signal-orange) !important;
+    background: var(--signal-orange-soft) !important;
+    box-shadow: 0 0 0 2px var(--signal-orange);
+  }
+  .task-node.drop-before::before,
+  .task-node.drop-after::after {
+    content: "";
+    position: absolute;
+    left: -2px;
+    right: -2px;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--signal-orange);
+    box-shadow: 0 0 0 2px rgba(227, 72, 23, 0.2);
+    z-index: 30;
+  }
+  .task-node.drop-before::before { top: -6px; }
+  .task-node.drop-after::after { bottom: -6px; }
+
+  .drag-grip { display: flex; flex-direction: column; gap: 2px; padding: 2px 1px; cursor: grab; opacity: 0.35; flex-shrink: 0; }
+  .task-node:hover .drag-grip { opacity: 0.85; }
+  .drag-grip span { width: 3px; height: 3px; border-radius: 50%; background: var(--ink-secondary); display: block; }
+
+  .prio-indicator { width: 5px; height: 20px; border-radius: 3px; flex-shrink: 0; background: var(--low-slate); }
+  .task-node[data-priority="high"] .prio-indicator { background: var(--signal-orange); }
+  .task-node[data-priority="medium"] .prio-indicator { background: var(--mid-amber); }
+  .task-node[data-priority="low"] .prio-indicator { background: #B8B5AC; }
+  .task-node.done .prio-indicator { background: var(--done-moss); opacity: 0.55; }
+
+  .node-check { width: 16px; height: 16px; border-radius: 4px; border: 1.5px solid var(--border-strong); background: var(--panel-surface); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .node-check:hover { border-color: var(--ink); }
+  .node-check.locked { border-style: dashed; border-color: var(--border-strong); background: rgba(255, 255, 255, 0.45); cursor: not-allowed; opacity: 0.72; }
+  .node-check.locked:hover { border-color: var(--signal-orange); }
+  .task-node.done .node-check { background: var(--done-moss); border-color: var(--done-moss); }
+  .node-check svg { display: none; }
+  .task-node.done .node-check svg { display: block; }
+
+  .node-text { font-size: 14px; line-height: 1.35; color: var(--ink); flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .node-edit-input { flex: 1; min-width: 0; width: 100%; font-family: var(--font-sans); font-size: 14px; color: var(--ink); background: #FFFFFF; border: 1px solid var(--signal-orange); border-radius: 4px; padding: 1px 6px; outline: none; user-select: text; }
+
+  .due-tag { font-family: var(--font-mono); font-size: 11px; padding: 2px 5px; border-radius: 4px; background: rgba(255, 255, 255, 0.72); color: var(--ink-secondary); flex-shrink: 0; }
+  .due-tag.today { background: var(--signal-orange-soft); color: var(--signal-orange); font-weight: 600; }
+  .due-tag.overdue { background: #FDE8E8; color: #C81E1E; font-weight: 600; }
+
+  .prio-tag { font-family: var(--font-mono); font-size: 11px; font-weight: 600; padding: 2px 6px; border-radius: 4px; flex-shrink: 0; }
+  .task-node[data-priority="high"] .prio-tag { background: var(--signal-orange-soft); color: var(--signal-orange); }
+  .task-node[data-priority="medium"] .prio-tag { background: var(--mid-amber-soft); color: var(--mid-amber); }
+  .task-node[data-priority="low"] .prio-tag { background: var(--low-slate-soft); color: var(--low-slate); }
+
+  /* Single Crisp White Top Floating Capsule */
+  .node-wing {
+    position: absolute;
+    right: 2px;
+    bottom: calc(100% + 6px);
+    transform: translateY(4px);
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 8px;
+    border-radius: 999px;
+    background: #FFFFFF;
+    border: 1px solid var(--border-strong);
+    box-shadow: 0 6px 18px rgba(24, 24, 22, 0.12);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.13s ease, transform 0.13s ease;
+    z-index: 45;
+  }
+  .node-wing::after { content: ""; position: absolute; left: -6px; right: -6px; top: 100%; height: 10px; }
+  .task-node:hover .node-wing,
+  .task-node.keep-wing .node-wing { opacity: 1; pointer-events: auto; transform: translateY(0); }
+  .task-node.keep-wing { z-index: 42; }
+  .task-node.editing .node-wing { display: none; }
+
+  .prio-dot-btn {
+    width: 13px; height: 13px; min-width: 13px; min-height: 13px;
+    border-radius: 50%; border: none; padding: 0; cursor: pointer; flex-shrink: 0;
+    transition: transform 0.14s cubic-bezier(0.2, 0.9, 0.3, 1.3), box-shadow 0.14s ease;
+  }
+  .prio-dot-btn[data-set="high"] { background: #E34817; }
+  .prio-dot-btn[data-set="medium"] { background: #2F855A; }
+  .prio-dot-btn[data-set="low"] { background: #9A968C; }
+  .prio-dot-btn:hover { transform: translateY(-1px) scale(1.22); }
+  .prio-dot-btn.active { box-shadow: 0 0 0 2px #FFFFFF, 0 0 0 3.5px currentColor; }
+  .prio-dot-btn.active[data-set="high"] { color: #E34817; }
+  .prio-dot-btn.active[data-set="medium"] { color: #2F855A; }
+  .prio-dot-btn.active[data-set="low"] { color: #7C796F; }
+
+  .due-icon-btn {
+    width: 22px; height: 22px; border: none; border-radius: 50%; padding: 0;
+    background: transparent; color: #3D3B36; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center;
+    position: relative; flex-shrink: 0;
+    transition: background 0.12s, color 0.12s, transform 0.14s cubic-bezier(0.2, 0.9, 0.3, 1.3);
+  }
+  .due-icon-btn:hover { background: var(--panel-recess); color: var(--ink); transform: translateY(-1px) scale(1.1); }
+  .due-icon-btn.active { background: var(--signal-orange); color: #FFFFFF; }
+  .due-icon-btn .date-picker-input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+
+  @keyframes wingTapPop {
+    0%   { transform: translateY(0) scale(1); }
+    45%  { transform: translateY(-4px) scale(1.36); }
+    100% { transform: translateY(0) scale(1.06); }
+  }
+  .just-popped { animation: wingTapPop 0.28s cubic-bezier(0.22, 1.4, 0.36, 1) forwards; }
+
+  .dot-sep { width: 1px; height: 12px; background: var(--border); margin: 0 1px; flex-shrink: 0; }
+  .wing-mini-act { width: 20px; height: 20px; border: none; border-radius: 50%; background: transparent; color: var(--ink-secondary); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; transition: background 0.12s, color 0.12s; }
+  .wing-mini-act:hover { background: var(--panel-recess); color: var(--ink); }
+  .wing-mini-act.del:hover { background: var(--signal-orange-soft); color: var(--signal-orange); }
+
+  /* Right-Side Fade-In/Out Add-Next-Level '+' Button */
+  .node-add-next-btn {
+    position: absolute;
+    left: calc(100% + 10px);
+    top: 50%;
+    transform: translateY(-50%) translateX(-4px) scale(0.84);
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    border: 1px solid var(--border-strong);
+    background: #FFFFFF;
+    color: var(--ink-secondary);
+    box-shadow: 0 3px 10px rgba(24, 24, 22, 0.1);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.22s ease, transform 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.2), background 0.14s, color 0.14s, border-color 0.14s;
+    z-index: 44;
+  }
+  .node-add-next-btn::before { content: ""; position: absolute; right: 100%; top: -10px; bottom: -10px; width: 14px; }
+  .task-node:hover .node-add-next-btn,
+  .task-node.keep-wing .node-add-next-btn { opacity: 1; pointer-events: auto; transform: translateY(-50%) translateX(0) scale(1); }
+  .task-node.editing .node-add-next-btn { display: none; }
+  .node-add-next-btn:hover { background: var(--signal-orange); border-color: var(--signal-orange); color: #FFFFFF; transform: translateY(-50%) scale(1.12) !important; }
+
+  /* Right-Side Expanding Split Capsule (Scheme A: Centered Right on Connector Fork / Midpoint) */
+  .node-right-pill {
+    position: absolute;
+    left: calc(100% + 32px);
+    top: 50%;
+    transform: translate(-50%, -50%) scale(0.88);
+    height: 24px;
+    border-radius: 999px;
+    border: 1px solid var(--border-strong);
+    background: #FFFFFF;
+    box-shadow: 0 3px 10px rgba(24, 24, 22, 0.11);
+    display: inline-flex;
+    align-items: center;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease, transform 0.2s cubic-bezier(0.2, 0.9, 0.3, 1.15), left 0.18s ease, border-color 0.14s;
+    z-index: 44;
+  }
+  .node-right-pill::before { content: ""; position: absolute; right: 100%; top: -12px; bottom: -12px; width: 34px; }
+  .task-node:hover .node-right-pill,
+  .task-node.keep-wing .node-right-pill {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  .task-node.is-folded .node-right-pill {
+    left: calc(100% + 10px);
+    opacity: 1;
+    pointer-events: auto;
+    transform: translate(0, -50%) scale(1);
+    border-color: rgba(227, 72, 23, 0.45);
+  }
+  .task-node.is-folded:hover .node-right-pill {
+    transform: translate(0, -50%) scale(1);
+  }
+  .task-node.editing .node-right-pill { display: none; }
+  .task-node.is-folded:not(:hover):not(.keep-wing) .nrp-add,
+  .task-node.is-folded:not(:hover):not(.keep-wing) .nrp-sep {
+    width: 0;
+    padding: 0;
+    opacity: 0;
+    overflow: hidden;
+    border: none;
+  }
+  .nrp-btn {
+    width: 24px;
+    height: 22px;
+    border: none;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--ink-secondary);
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.12s, color 0.12s, width 0.18s ease, opacity 0.15s ease;
+  }
+  .nrp-btn:hover { background: var(--panel-recess); color: var(--ink); }
+  .nrp-btn.nrp-add:hover { background: var(--signal-orange); color: #FFFFFF; }
+  .nrp-btn.is-count { color: var(--signal-orange); background: rgba(227, 72, 23, 0.08); }
+  .nrp-btn.is-count:hover { background: var(--signal-orange); color: #FFFFFF; }
+  .nrp-sep { width: 1px; height: 12px; background: var(--border); flex-shrink: 0; transition: all 0.16s ease; }
+
+  .canvas-tools {
+    position: absolute;
+    left: 14px;
+    bottom: 12px;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    background: rgba(255, 255, 255, 0.92);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 3px;
+    box-shadow: 0 2px 8px rgba(24, 24, 22, 0.06);
+  }
+  .ct-btn { height: 24px; padding: 0 8px; border: none; border-radius: 4px; background: transparent; color: var(--ink); font-family: var(--font-mono); font-size: 12px; cursor: pointer; }
+  .ct-btn:hover { background: var(--panel-recess); }
+  .ct-zoom { font-family: var(--font-mono); font-size: 11px; color: var(--ink-secondary); min-width: 40px; text-align: center; }
+
+  .panel-footer {
+    height: 32px;
+    padding: 0 28px 0 14px;
+    background: var(--panel-recess);
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--ink-secondary);
+    flex-shrink: 0;
+  }
+  .footer-right { display: flex; align-items: center; gap: 12px; }
+  .mem-pill { font-family: var(--font-mono); font-size: 11px; color: var(--done-moss); }
+  .footer-size-info { font-family: var(--font-mono); font-size: 12px; color: var(--ink-muted); }
+
+  .resize-handle {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: 24px;
+    height: 24px;
+    cursor: nwse-resize;
+    display: flex;
+    align-items: flex-end;
+    justify-content: flex-end;
+    padding: 5px;
+    z-index: 40;
+    -webkit-app-region: no-drag;
+  }
+  .resize-handle svg { color: var(--ink-muted); transition: color 0.12s; }
+  .resize-handle:hover svg { color: var(--signal-orange); }
+
+  /* Trash Button & Slide-Out Drawer */
+  .trash-btn {
+    position: relative;
+    height: 28px;
+    padding: 0 9px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--panel-recess);
+    color: var(--ink-secondary);
+    font-size: 12px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: all 0.14s;
+  }
+  .trash-btn:hover { background: var(--panel-surface); border-color: var(--border-strong); color: var(--ink); }
+  .trash-btn.open { background: var(--ink); border-color: var(--ink); color: #FFFFFF; }
+  .trash-btn.drop-trash { background: var(--signal-orange); border-color: var(--signal-orange); color: #FFFFFF; transform: scale(1.04); }
+  .trash-badge {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: var(--signal-orange-soft);
+    color: var(--signal-orange);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .trash-btn.open .trash-badge { background: rgba(255, 255, 255, 0.22); color: #FFFFFF; }
+  .trash-badge.zero { display: none; }
+
+  .trash-drawer {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 300px;
+    max-width: 82%;
+    background: var(--panel-bg);
+    border-left: 1px solid var(--border);
+    box-shadow: -8px 0 24px rgba(28, 28, 26, 0.09);
+    z-index: 100;
+    display: none;
+    flex-direction: column;
+    -webkit-app-region: no-drag;
+  }
+  .trash-drawer.open {
+    display: flex;
+    animation: trashSlideIn 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  @keyframes trashSlideIn {
+    from { transform: translateX(24px); opacity: 0; }
+    to { transform: translateX(0); opacity: 1; }
+  }
+  .td-header { height: 42px; padding: 0 12px 0 14px; background: var(--panel-recess); border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; }
+  .td-title { font-size: 13px; font-weight: 700; color: var(--ink); display: flex; align-items: center; gap: 6px; }
+  .td-actions { display: flex; align-items: center; gap: 6px; }
+  .td-clear-btn { height: 24px; padding: 0 8px; border-radius: 4px; border: 1px solid var(--border-strong); background: var(--panel-surface); color: var(--ink-secondary); font-size: 11px; font-weight: 600; cursor: pointer; }
+  .td-clear-btn:hover { border-color: var(--signal-orange); color: var(--signal-orange); background: var(--signal-orange-soft); }
+  .td-close-btn { width: 24px; height: 24px; border: none; border-radius: 4px; background: transparent; color: var(--ink-secondary); font-size: 16px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+  .td-close-btn:hover { background: var(--panel-surface); color: var(--ink); }
+
+  .td-list { flex: 1; overflow-y: auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+  .td-list::-webkit-scrollbar { width: 5px; }
+  .td-list::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 3px; }
+  .td-empty { padding: 36px 16px; text-align: center; font-size: 12px; color: var(--ink-muted); line-height: 1.6; }
+
+  .td-item { background: var(--panel-surface); border: 1px solid var(--border); border-radius: 7px; padding: 9px 10px; display: flex; flex-direction: column; gap: 6px; }
+  .td-item-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .td-item-name { font-size: 13px; font-weight: 600; color: var(--ink); flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .td-item-time { font-family: var(--font-mono); font-size: 11px; color: var(--ink-muted); flex-shrink: 0; }
+  .td-item-meta { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .td-item-sub { font-size: 11px; color: var(--ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .td-item-btns { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+  .td-restore-btn { height: 22px; padding: 0 8px; border-radius: 4px; border: 1px solid rgba(63, 107, 75, 0.35); background: var(--done-moss-soft); color: var(--done-moss); font-size: 11px; font-weight: 600; cursor: pointer; }
+  .td-restore-btn:hover { background: var(--done-moss); color: #FFFFFF; }
+  .td-perm-btn { height: 22px; padding: 0 6px; border-radius: 4px; border: 1px solid var(--border); background: transparent; color: var(--ink-muted); font-size: 11px; cursor: pointer; }
+  .td-perm-btn:hover { border-color: var(--signal-orange); color: var(--signal-orange); background: var(--signal-orange-soft); }
+</style>
+</head>
+<body>
+<div class="app-shell">
+
+  <!-- Collapsed Standalone Mini-Interface -->
+  <div class="mini-widget" id="miniWidget">
+    <div class="mw-header">
+      <div class="mw-title">
+        <span class="led-dot" id="mwLed"></span>
+        <span>NodeDial</span>
+      </div>
+      <div class="mw-head-btns">
+        <button class="win-ico-btn pinned" id="mwPinBtn" title="切换始终置顶">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 17v5"></path>
+            <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"></path>
+          </svg>
+        </button>
+        <button class="win-ico-btn" id="mwHideBtn" title="隐藏到托盘 (Alt+Q 呼出)">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+          </svg>
+        </button>
+        <button class="mw-expand-mini" id="mwExpandBtn" title="展开脑图">展开</button>
+      </div>
+    </div>
+
+    <div class="mw-metrics">
+      <div class="mw-cell">
+        <span class="mw-cell-label">待办</span>
+        <span class="mw-cell-val" id="cwTotalCount">0</span>
+      </div>
+      <div class="mw-cell high">
+        <span class="mw-cell-label">高优</span>
+        <span class="mw-cell-val" id="cwHighCount">0</span>
+      </div>
+      <div class="mw-cell week" id="mwWeekCell" title="本周到期任务数（点击展开脑图查看）">
+        <span class="mw-cell-label">本周</span>
+        <span class="mw-cell-val" id="mwWeekCount">0</span>
+      </div>
+    </div>
+
+    <div class="mw-schedule">
+      <div class="mw-group-head">
+        <div class="mw-group-title">
+          <span>今日</span>
+          <span class="mw-pill-count today" id="mwTodayCount">0</span>
+        </div>
+        <span class="mw-group-more" id="mwTodayMore"></span>
+      </div>
+      <div id="mwTodayList" style="display:flex;flex-direction:column;gap:5px;"></div>
+    </div>
+
+    <div class="mw-ink-spacer"></div>
+    <span id="mwMemSize" style="display:none;"></span>
+    <div class="mw-ink-horizon">
+      <svg viewBox="0 0 312 82" preserveAspectRatio="xMidYMid meet">
+        <path d="M-4 70 C 66 68, 140 58, 224 38" fill="none" stroke="rgba(42,40,36,0.22)" stroke-width="1.15" stroke-dasharray="5 4"/>
+        <path d="M12 76 C 92 73, 162 63, 236 44" fill="none" stroke="rgba(42,40,36,0.12)" stroke-width="0.9"/>
+        <path d="M48 79 C 122 76, 184 68, 246 52" fill="none" stroke="rgba(217,69,26,0.34)" stroke-width="0.95" stroke-dasharray="3 4"/>
+        <g transform="translate(122, 48) rotate(-14) scale(0.32)" opacity="0.55">
+          <polygon points="0,16 58,0 18,22" fill="rgba(42,40,36,0.35)"/>
+          <polygon points="18,22 58,0 24,32" fill="rgba(42,40,36,0.52)"/>
+          <polygon points="24,32 58,0 38,34" fill="rgba(42,40,36,0.24)"/>
+        </g>
+        <g transform="translate(226, 22) rotate(-13)">
+          <polygon points="0,18 68,0 20,25" fill="rgba(42,40,36,0.26)"/>
+          <polygon points="20,25 68,0 25,36" fill="rgba(42,40,36,0.44)"/>
+          <polygon points="25,36 68,0 44,38" fill="rgba(42,40,36,0.18)"/>
+          <polyline points="0,18 68,0 44,38" fill="none" stroke="rgba(42,40,36,0.42)" stroke-width="0.85"/>
+          <line x1="20" y1="25" x2="68" y2="0" stroke="rgba(255,255,255,0.65)" stroke-width="0.7"/>
+        </g>
+      </svg>
+    </div>
+  </div>
+
+  <!-- Expanded Floating Panel -->
+  <div class="floating-panel hidden" id="floatingPanel">
+    <div class="panel-header">
+      <div class="ph-left">
+        <div class="ph-brand">
+          <span class="led-dot" id="panelHighLed"></span>
+          <span>NodeDial</span>
+        </div>
+        <div class="ph-counters">
+          <span>待办<strong id="panelTotalCount">0</strong></span>
+          <span class="ph-sep"></span>
+          <span>高优<strong class="high-num" id="panelHighCount">0</strong></span>
+        </div>
+      </div>
+
+      <div class="ph-controls">
+        <div class="hide-done-switch" id="hideDoneSwitch" role="switch" aria-checked="false" title="控制是否隐藏已完成任务">
+          <span>隐藏已完成</span>
+          <span class="pill-track"><span class="pill-thumb"></span></span>
+        </div>
+        <button class="trash-btn" id="trashBtn" title="垃圾箱（也可直接拖拽任务到此处删除）">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="3 6 5 6 21 6"></polyline>
+            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+            <path d="M10 11v6"></path>
+            <path d="M14 11v6"></path>
+            <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path>
+          </svg>
+          <span class="trash-badge zero" id="trashBadge">0</span>
+        </button>
+        <button class="win-ico-btn pinned" id="panelPinBtn" title="切换始终置顶">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 17v5"></path>
+            <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"></path>
+          </svg>
+        </button>
+        <button class="collapse-btn" id="collapseBtn">收起</button>
+      </div>
+    </div>
+
+    <div class="mindmap-viewport" id="mindmapViewport">
+      <div class="pan-layer" id="panLayer">
+        <svg class="connector-svg" id="connectorSvg"></svg>
+        <div class="tree-layout" id="treeLayout"></div>
+      </div>
+
+      <div class="canvas-tools" title="画布视图控制（空白处可按住拖动）">
+        <button class="ct-btn" id="zoomOutBtn">−</button>
+        <span class="ct-zoom" id="zoomReadout">100%</span>
+        <button class="ct-btn" id="zoomInBtn">+</button>
+        <button class="ct-btn" id="centerCanvasBtn">居中视图</button>
+      </div>
+
+      <div class="trash-drawer" id="trashDrawer">
+        <div class="td-header">
+          <div class="td-title">
+            <span>垃圾箱</span>
+            <span class="mw-pill-count" id="tdCount">0</span>
+          </div>
+          <div class="td-actions">
+            <button class="td-clear-btn" id="emptyTrashBtn">清空</button>
+            <button class="td-close-btn" id="closeTrashBtn" title="关闭">×</button>
+          </div>
+        </div>
+        <div class="td-list" id="trashList"></div>
+      </div>
+    </div>
+
+    <div class="panel-footer">
+      <div>当前焦点：<strong id="focusLabel">TODO</strong>（Tab 加下一级 · Del 删除 · Ctrl+Z 撤销）</div>
+      <div class="footer-right">
+        <span class="mem-pill" id="actionToast">拖拽右下角自动记忆尺寸</span>
+        <span class="footer-size-info" id="sizeReadout">920 × 560 px</span>
+      </div>
+    </div>
+
+    <div class="resize-handle" id="resizeHandle" title="拖拽调整面板大小（自动记忆）">
+      <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+        <line x1="11" y1="3" x2="3" y2="11"></line>
+        <line x1="11" y1="7" x2="7" y2="11"></line>
+      </svg>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  // 10 Distinct Morandi Deep Mineral Slate Tones (莫兰迪重彩石板 · 低饱和高对比 · 绝不重复)
+  const CATEGORY_THEMES = [
+    { bg1: '#6E4548', bg2: '#5D393C', border: '#4E2F32', accent: '#E2C3C5', veil: 'rgba(110,69,72,0.82)', veilMid: 'rgba(110,69,72,0.28)' }, // 1 干枯酒红
+    { bg1: '#3D574D', bg2: '#324840', border: '#293C35', accent: '#C0D4CC', veil: 'rgba(61,87,77,0.82)', veilMid: 'rgba(61,87,77,0.28)' }, // 2 冷杉灰绿
+    { bg1: '#394D66', bg2: '#2F4056', border: '#263548', accent: '#C0CFE0', veil: 'rgba(57,77,102,0.82)', veilMid: 'rgba(57,77,102,0.28)' }, // 3 普鲁士灰蓝
+    { bg1: '#615241', bg2: '#514435', border: '#44392C', accent: '#DCD0C1', veil: 'rgba(97,82,65,0.82)', veilMid: 'rgba(97,82,65,0.28)' }, // 4 烟熏胡桃
+    { bg1: '#53455C', bg2: '#45394D', border: '#392F40', accent: '#D2C6DA', veil: 'rgba(83,69,92,0.82)', veilMid: 'rgba(83,69,92,0.28)' }, // 5 暗紫檀灰
+    { bg1: '#3B565C', bg2: '#30474D', border: '#273B40', accent: '#BDD3D8', veil: 'rgba(59,86,92,0.82)', veilMid: 'rgba(59,86,92,0.28)' }, // 6 深岩青灰
+    { bg1: '#6A5544', bg2: '#5A4738', border: '#4B3B2E', accent: '#E3CDB6', veil: 'rgba(106,85,68,0.82)', veilMid: 'rgba(106,85,68,0.28)' }, // 7 赭石陶灰
+    { bg1: '#4E553F', bg2: '#414734', border: '#363B2B', accent: '#D0D6BE', veil: 'rgba(78,85,63,0.82)', veilMid: 'rgba(78,85,63,0.28)' }, // 8 橄榄苔灰
+    { bg1: '#454860', bg2: '#393C51', border: '#2F3243', accent: '#C9CBE0', veil: 'rgba(69,72,96,0.82)', veilMid: 'rgba(69,72,96,0.28)' }, // 9 暮色板岩
+    { bg1: '#4A4744', bg2: '#3D3A37', border: '#33302D', accent: '#D6D1CB', veil: 'rgba(74,71,68,0.82)', veilMid: 'rgba(74,71,68,0.28)' }  // 10 炭墨石灰
+  ];
+
+  // Date helpers
+  function fmtDate(d) {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+  function offsetDate(days) {
+    const d = new Date();
+    d.setHours(0, 0, 0, 0);
+    d.setDate(d.getDate() + days);
+    return fmtDate(d);
+  }
+  function getTodayStr() { return offsetDate(0); }
+  function getTomorrowStr() { return offsetDate(1); }
+  function getEndOfWeekStr() {
+    const d = new Date();
+    d.setHours(0, 0, 0, 0);
+    const day = d.getDay();
+    const diffToSun = day === 0 ? 0 : 7 - day;
+    d.setDate(d.getDate() + diffToSun);
+    return fmtDate(d);
+  }
+  function getThisFridayStr() {
+    const d = new Date();
+    d.setHours(0, 0, 0, 0);
+    const day = d.getDay();
+    const diff = day === 0 ? 0 : (day <= 5 ? 5 - day : 1);
+    d.setDate(d.getDate() + diff);
+    return fmtDate(d);
+  }
+  function getNextFridayStr() {
+    const d = new Date();
+    d.setHours(0, 0, 0, 0);
+    const day = d.getDay();
+    const diff = day === 0 ? 5 : 12 - day;
+    d.setDate(d.getDate() + diff);
+    return fmtDate(d);
+  }
+  function classifyDue(dueDate) {
+    if (!dueDate) return 'none';
+    const today = getTodayStr();
+    const tomorrow = getTomorrowStr();
+    const endOfWeek = getEndOfWeekStr();
+    if (dueDate < today) return 'overdue';
+    if (dueDate === today) return 'today';
+    if (dueDate === tomorrow) return 'tomorrow';
+    if (dueDate <= endOfWeek) return 'week';
+    if (dueDate === getNextFridayStr()) return 'nextweek';
+    return 'later';
+  }
+  function formatDueBadge(dueDate) {
+    if (!dueDate) return '';
+    const cat = classifyDue(dueDate);
+    if (cat === 'today') return '今日';
+    if (cat === 'tomorrow') return '明日';
+    if (cat === 'overdue') return '逾期';
+    const d = new Date(dueDate + 'T00:00:00');
+    const wd = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][d.getDay()];
+    if (cat === 'week') return wd;
+    if (cat === 'nextweek') return '下周五';
+    return dueDate.slice(5);
+  }
+
+  const defaultData = {
+    schemaVersion: 2,
+    id: 'root',
+    title: 'TODO',
+    trash: [],
+    children: [
+      {
+        id: 'cat1', title: '产品与系统', colorIdx: 0, priority: 'high', done: false, dueDate: '',
+        children: [
+          {
+            id: 't1', title: '悬浮窗交互打磨', priority: 'high', done: false, dueDate: getTodayStr(),
+            children: [
+              { id: 's1', title: '确认四级分类视觉层次', priority: 'medium', done: false, dueDate: getTodayStr() }
+            ]
+          }
+        ]
+      },
+      {
+        id: 'cat2', title: '日常事务', colorIdx: 1, priority: 'medium', done: false, dueDate: getThisFridayStr(),
+        children: []
+      }
+    ]
+  };
+
+  // Seamless zero-loss migration from v1 (3-level) to v2 (4-level: TODO -> 大类 -> 1级任务 -> 2级任务)
+  function migrateToV2(raw) {
+    if (!raw || raw.id !== 'root') return JSON.parse(JSON.stringify(defaultData));
+    if (raw.schemaVersion === 2) {
+      if (!Array.isArray(raw.trash)) raw.trash = [];
+      raw.children.forEach((cat, i) => {
+        if (typeof cat.colorIdx !== 'number') cat.colorIdx = i % CATEGORY_THEMES.length;
+        if (!Array.isArray(cat.children)) cat.children = [];
+        cat.children.forEach(l1 => {
+          if (!Array.isArray(l1.children)) l1.children = [];
+        });
+      });
+      return raw;
+    }
+    // v1 -> v2: Preserve every existing top-level item as a 大类 (unique color), and its children as 1级任务!
+    const migrated = {
+      schemaVersion: 2,
+      id: 'root',
+      title: 'TODO',
+      trash: Array.isArray(raw.trash) ? raw.trash : [],
+      children: (raw.children || []).map((oldParent, idx) => ({
+        id: oldParent.id || uid('cat'),
+        title: oldParent.title || '未命名大类',
+        colorIdx: idx % CATEGORY_THEMES.length,
+        priority: oldParent.priority || 'medium',
+        done: !!oldParent.done,
+        dueDate: oldParent.dueDate || '',
+        children: (oldParent.children || []).map(oldChild => ({
+          id: oldChild.id || uid('t1'),
+          title: oldChild.title || '新任务',
+          priority: oldChild.priority || 'medium',
+          done: !!oldChild.done,
+          dueDate: oldChild.dueDate || '',
+          children: []
+        }))
+      }))
+    };
+    return migrated;
+  }
+
+  let data = JSON.parse(JSON.stringify(defaultData));
+  let focusedId = 'root';
+  let editingId = null;
+  let isCollapsed = true;
+  let isPinned = true;
+  let hideCompleted = false;
+  let expandedSize = { width: 960, height: 580 };
+
+  let panX = 16, panY = 14, zoom = 1;
+  let dragPayload = null;
+  let activeSnap = null;
+  let keepWingId = null;
+  let popAnim = null;
+
+  const undoStack = [];
+  const redoStack = [];
+  const MAX_HISTORY = 50;
+  let toastTimer = null;
+  let trashOpen = false;
+
+  const panel = document.getElementById('floatingPanel');
+  const miniWidget = document.getElementById('miniWidget');
+  const viewport = document.getElementById('mindmapViewport');
+  const panLayer = document.getElementById('panLayer');
+  const treeLayout = document.getElementById('treeLayout');
+  const connectorSvg = document.getElementById('connectorSvg');
+  const focusLabel = document.getElementById('focusLabel');
+  const sizeReadout = document.getElementById('sizeReadout');
+  const zoomReadout = document.getElementById('zoomReadout');
+  const mwMemSize = document.getElementById('mwMemSize');
+  const mwPinBtn = document.getElementById('mwPinBtn');
+  const panelPinBtn = document.getElementById('panelPinBtn');
+  const hideDoneSwitch = document.getElementById('hideDoneSwitch');
+  const trashBtn = document.getElementById('trashBtn');
+  const trashBadge = document.getElementById('trashBadge');
+  const trashDrawer = document.getElementById('trashDrawer');
+  const trashList = document.getElementById('trashList');
+  const tdCount = document.getElementById('tdCount');
+  const actionToast = document.getElementById('actionToast');
+  const prioText = { high: '高', medium: '中', low: '低' };
+
+  function uid(prefix) {
+    return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+  }
+
+  function nextCategoryColorIdx() {
+    const used = new Set(data.children.map(c => c.colorIdx));
+    for (let i = 0; i < CATEGORY_THEMES.length; i++) {
+      if (!used.has(i)) return i;
+    }
+    return data.children.length % CATEGORY_THEMES.length;
+  }
+
+  function persistData() {
+    if (window.todoDesktop) window.todoDesktop.saveData(data);
+  }
+
+  function showToast(msg) {
+    if (!actionToast) return;
+    actionToast.textContent = msg;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { actionToast.textContent = '拖拽右下角自动记忆尺寸'; }, 1800);
+  }
+
+  function pushUndo() {
+    undoStack.push({ data: JSON.parse(JSON.stringify(data)), focusedId });
+    if (undoStack.length > MAX_HISTORY) undoStack.shift();
+    redoStack.length = 0;
+  }
+
+  function undo() {
+    if (undoStack.length === 0) { showToast('没有可撤销的操作'); return; }
+    redoStack.push({ data: JSON.parse(JSON.stringify(data)), focusedId });
+    const prev = undoStack.pop();
+    data = prev.data;
+    focusedId = prev.focusedId;
+    editingId = null;
+    persistData();
+    render();
+    showToast(`已撤销（余 ${undoStack.length} 步）`);
+  }
+
+  function redo() {
+    if (redoStack.length === 0) return;
+    undoStack.push({ data: JSON.parse(JSON.stringify(data)), focusedId });
+    const next = redoStack.pop();
+    data = next.data;
+    focusedId = next.focusedId;
+    editingId = null;
+    persistData();
+    render();
+    showToast('已重做');
+  }
+
+  function ensureTrashArray() { if (!Array.isArray(data.trash)) data.trash = []; }
+
+  function formatDeletedTime(ts) {
+    const d = new Date(ts);
+    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  }
+
+  function toggleTrashDrawer(force) {
+    trashOpen = typeof force === 'boolean' ? force : !trashOpen;
+    trashDrawer.classList.toggle('open', trashOpen);
+    trashBtn.classList.toggle('open', trashOpen);
+    if (trashOpen) renderTrash();
+  }
+
+  function renderTrash() {
+    ensureTrashArray();
+    const count = data.trash.length;
+    trashBadge.textContent = count;
+    trashBadge.classList.toggle('zero', count === 0);
+    tdCount.textContent = count;
+
+    trashList.innerHTML = '';
+    if (count === 0) {
+      trashList.innerHTML = '<div class="td-empty">垃圾箱是空的<br>按 Del 删除或拖拽任务到垃圾箱图标<br>都会暂存在这里随时恢复</div>';
+      return;
+    }
+
+    data.trash.forEach(entry => {
+      const card = document.createElement('div');
+      card.className = 'td-item';
+      let subText = '';
+      if (entry.level === 1 || entry.type === 'cat') {
+        subText = `大类 · 含 ${entry.node.children?.length || 0} 个 1级任务`;
+      } else if (entry.level === 2 || entry.type === 'parent' || entry.type === 'l1') {
+        subText = `1级任务 · 原属「${entry.parentTitle || '大类'}」`;
+      } else {
+        subText = `2级任务 · 原属「${entry.parentTitle || '1级任务'}」`;
+      }
+      card.innerHTML = `
+        <div class="td-item-top">
+          <span class="td-item-name">${entry.node.title}</span>
+          <span class="td-item-time">${formatDeletedTime(entry.deletedAt)}</span>
+        </div>
+        <div class="td-item-meta">
+          <span class="td-item-sub">${subText}</span>
+          <div class="td-item-btns">
+            <button class="td-restore-btn">恢复</button>
+            <button class="td-perm-btn" title="彻底删除">删除</button>
+          </div>
+        </div>
+      `;
+      card.querySelector('.td-restore-btn').addEventListener('click', () => restoreFromTrash(entry.trashId));
+      card.querySelector('.td-perm-btn').addEventListener('click', () => removeTrashItem(entry.trashId));
+      trashList.appendChild(card);
+    });
+  }
+
+  function restoreFromTrash(trashId) {
+    ensureTrashArray();
+    const idx = data.trash.findIndex(t => t.trashId === trashId);
+    if (idx === -1) return;
+    pushUndo();
+    const [entry] = data.trash.splice(idx, 1);
+
+    if (entry.level === 1 || entry.type === 'cat') {
+      if (typeof entry.node.colorIdx !== 'number') entry.node.colorIdx = nextCategoryColorIdx();
+      if (!Array.isArray(entry.node.children)) entry.node.children = [];
+      data.children.push(entry.node);
+      focusedId = entry.node.id;
+    } else if (entry.level === 2 || entry.type === 'l1' || entry.type === 'parent') {
+      let targetCat = data.children.find(c => c.id === entry.catId);
+      if (!targetCat) {
+        targetCat = { id: entry.catId || uid('cat'), title: entry.parentTitle || '已恢复大类', colorIdx: nextCategoryColorIdx(), priority: 'medium', done: false, dueDate: '', children: [] };
+        data.children.push(targetCat);
+      }
+      if (!Array.isArray(entry.node.children)) entry.node.children = [];
+      targetCat.children.push(entry.node);
+      if (!entry.node.done) targetCat.done = false;
+      focusedId = entry.node.id;
+    } else {
+      let targetCat = data.children.find(c => c.id === entry.catId) || data.children.find(c => c.children.some(t => t.id === entry.l1Id));
+      let targetL1 = targetCat?.children.find(t => t.id === entry.l1Id);
+      if (!targetCat) {
+        targetCat = { id: uid('cat'), title: '已恢复大类', colorIdx: nextCategoryColorIdx(), priority: 'medium', done: false, dueDate: '', children: [] };
+        data.children.push(targetCat);
+      }
+      if (!targetL1) {
+        targetL1 = { id: entry.l1Id || uid('t1'), title: entry.parentTitle || '已恢复任务', priority: 'medium', done: false, dueDate: '', children: [] };
+        targetCat.children.push(targetL1);
+      }
+      targetL1.children.push(entry.node);
+      if (!entry.node.done) { targetL1.done = false; targetCat.done = false; }
+      focusedId = entry.node.id;
+    }
+    persistData();
+    render();
+    showToast(`已恢复「${entry.node.title}」`);
+  }
+
+  function removeTrashItem(trashId) {
+    ensureTrashArray();
+    const idx = data.trash.findIndex(t => t.trashId === trashId);
+    if (idx === -1) return;
+    pushUndo();
+    data.trash.splice(idx, 1);
+    persistData();
+    render();
+  }
+
+  function emptyTrash() {
+    ensureTrashArray();
+    if (data.trash.length === 0) return;
+    pushUndo();
+    data.trash = [];
+    persistData();
+    render();
+    showToast('已清空垃圾箱（Ctrl+Z 可撤销）');
+  }
+
+  function syncSizeUI(size) {
+    expandedSize = size;
+    sizeReadout.textContent = `${size.width} × ${size.height} px`;
+    mwMemSize.textContent = `记忆: ${size.width}×${size.height}`;
+  }
+
+  function syncPinUI(pinned) {
+    isPinned = pinned;
+    mwPinBtn.classList.toggle('pinned', pinned);
+    panelPinBtn.classList.toggle('pinned', pinned);
+  }
+
+  function syncHideCompletedUI(val) {
+    hideCompleted = !!val;
+    hideDoneSwitch.classList.toggle('active', hideCompleted);
+    hideDoneSwitch.setAttribute('aria-checked', String(hideCompleted));
+  }
+
+  function updatePanTransform() {
+    panLayer.style.transform = `translate(${panX}px, ${panY}px) scale(${zoom})`;
+    viewport.style.backgroundPosition = `${panX}px ${panY}px`;
+    zoomReadout.textContent = `${Math.round(zoom * 100)}%`;
+  }
+
+  function centerCanvas() {
+    zoom = 1;
+    updatePanTransform();
+    requestAnimationFrame(() => {
+      const vw = viewport.clientWidth;
+      const vh = viewport.clientHeight;
+      const lw = panLayer.offsetWidth;
+      const lh = panLayer.offsetHeight;
+      panX = Math.max(12, Math.round((vw - lw) / 2));
+      panY = Math.max(12, Math.round((vh - lh) / 2));
+      updatePanTransform();
+      drawConnectors();
+    });
+  }
+
+  // Visibility filters for 4 levels
+  function getVisibleL2(l1) {
+    return hideCompleted ? (l1.children || []).filter(s => !s.done) : (l1.children || []);
+  }
+  function getVisibleL1(cat) {
+    if (!hideCompleted) return cat.children || [];
+    return (cat.children || []).filter(t1 => !t1.done || (t1.children || []).some(s => !s.done));
+  }
+  function getVisibleCats() {
+    if (!hideCompleted) return data.children;
+    return data.children.filter(cat => !cat.done || getVisibleL1(cat).length > 0);
+  }
+
+  function getFlatOrder() {
+    const order = ['root'];
+    getVisibleCats().forEach(cat => {
+      order.push(cat.id);
+      getVisibleL1(cat).forEach(l1 => {
+        order.push(l1.id);
+        getVisibleL2(l1).forEach(l2 => order.push(l2.id));
+      });
+    });
+    return order;
+  }
+
+  function findContext(id) {
+    if (id === 'root') return { level: 0, node: data, cat: null, l1: null, parentArr: null, index: -1 };
+    for (let ci = 0; ci < data.children.length; ci++) {
+      const cat = data.children[ci];
+      if (cat.id === id) return { level: 1, node: cat, cat: null, l1: null, parentArr: data.children, index: ci };
+      const l1Arr = cat.children || [];
+      for (let li = 0; li < l1Arr.length; li++) {
+        const l1 = l1Arr[li];
+        if (l1.id === id) return { level: 2, node: l1, cat, l1: null, parentArr: l1Arr, index: li };
+        const l2Arr = l1.children || [];
+        for (let si = 0; si < l2Arr.length; si++) {
+          const l2 = l2Arr[si];
+          if (l2.id === id) return { level: 3, node: l2, cat, l1, parentArr: l2Arr, index: si };
+        }
+      }
+    }
+    return null;
+  }
+
+  function getActiveBranchIds(id) {
+    if (!id) return new Set();
+    const set = new Set(['root']);
+    const ctx = findContext(id);
+    if (!ctx || ctx.level === 0) return set;
+    if (ctx.cat) set.add(ctx.cat.id);
+    if (ctx.l1) set.add(ctx.l1.id);
+    set.add(ctx.node.id);
+    return set;
+  }
+
+  function getUndoneChildCount(node) {
+    return (node.children || []).filter(c => !c.done).length;
+  }
+
+  function toggleTaskDone(ctx) {
+    if (!ctx || ctx.level === 0) return false;
+    const { level, node, cat, l1 } = ctx;
+    if (!node.done && (level === 1 || level === 2)) {
+      const undone = getUndoneChildCount(node);
+      if (undone > 0) {
+        const subName = level === 1 ? '1级任务' : '2级任务';
+        showToast(`还有 ${undone} 个${subName}未完成，请先完成全部下级`);
+        return false;
+      }
+    }
+    pushUndo();
+    node.done = !node.done;
+    if (!node.done) {
+      if (l1 && l1.done) l1.done = false;
+      if (cat && cat.done) cat.done = false;
+    }
+    persistData();
+    render();
+    return true;
+  }
+
+  // Counting rule: 待办只算 1级任务，和没有 1级任务的大类
+  function getMetrics() {
+    let total = 0, high = 0;
+    const todayItems = [];
+    const weekItems = [];
+    const prioRank = { high: 0, medium: 1, low: 2 };
+    const today = getTodayStr();
+    const endOfWeek = getEndOfWeekStr();
+
+    const inspectSchedule = (ctx) => {
+      const { node } = ctx;
+      if (node.done || !node.dueDate) return;
+      if (node.dueDate <= today) todayItems.push(ctx);
+      if (node.dueDate <= endOfWeek) weekItems.push(ctx);
+    };
+
+    data.children.forEach(cat => {
+      const l1List = cat.children || [];
+      if (l1List.length === 0) {
+        if (!cat.done) {
+          total++;
+          if (cat.isKey) high++;
+        }
+      } else {
+        l1List.forEach(l1 => {
+          if (!l1.done) {
+            total++;
+            if (l1.priority === 'high') high++;
+          }
+          inspectSchedule({ level: 2, node: l1, cat, l1: null });
+          (l1.children || []).forEach(l2 => {
+            inspectSchedule({ level: 3, node: l2, cat, l1 });
+          });
+        });
+      }
+    });
+
+    todayItems.sort((a, b) => prioRank[a.node.priority] - prioRank[b.node.priority]);
+    weekItems.sort((a, b) => (a.node.dueDate || '').localeCompare(b.node.dueDate || '') || prioRank[a.node.priority] - prioRank[b.node.priority]);
+    return { total, high, todayItems, weekItems };
+  }
+
+  function renderMiniWidget() {
+    const { total, high, todayItems, weekItems } = getMetrics();
+    document.getElementById('cwTotalCount').textContent = total;
+    document.getElementById('cwHighCount').textContent = high;
+    document.getElementById('panelTotalCount').textContent = total;
+    document.getElementById('panelHighCount').textContent = high;
+    document.getElementById('mwLed').classList.toggle('off', high === 0);
+    document.getElementById('panelHighLed').classList.toggle('off', high === 0);
+
+    document.getElementById('mwTodayCount').textContent = todayItems.length;
+    document.getElementById('mwWeekCount').textContent = weekItems.length;
+
+    const listEl = document.getElementById('mwTodayList');
+    const moreEl = document.getElementById('mwTodayMore');
+    listEl.innerHTML = '';
+    const isEmptyToday = todayItems.length === 0;
+    miniWidget.classList.toggle('is-compact', isEmptyToday);
+    if (isEmptyToday) {
+      moreEl.textContent = '';
+    } else {
+      todayItems.slice(0, 3).forEach(ctx => {
+        const { level, node } = ctx;
+        const row = document.createElement('div');
+        row.className = 'mw-item';
+        row.dataset.priority = node.priority;
+        const locked = (level === 1 || level === 2) && getUndoneChildCount(node) > 0;
+        const isOverdue = classifyDue(node.dueDate) === 'overdue';
+        const dateHtml = isOverdue ? `<span class="mw-item-date">逾期</span>` : '';
+        row.innerHTML = `<span class="mw-item-bar"></span><span class="mw-item-text">${node.title}</span>${dateHtml}<span class="mw-item-check" title="${locked ? '请先完成全部下级任务' : '点击完成'}"></span>`;
+        row.addEventListener('click', () => toggleTaskDone(ctx));
+        listEl.appendChild(row);
+      });
+      moreEl.textContent = todayItems.length > 3 ? `另有 ${todayItems.length - 3} 项` : '';
+    }
+
+    if (isCollapsed && window.todoDesktop) {
+      requestAnimationFrame(() => {
+        window.todoDesktop.setMiniHeight(miniWidget.offsetHeight + 12);
+      });
+    }
+  }
+
+  function addCategory() {
+    pushUndo();
+    const newCat = {
+      id: uid('cat'),
+      title: '新大类',
+      colorIdx: nextCategoryColorIdx(),
+      priority: 'medium',
+      done: false,
+      dueDate: '',
+      children: []
+    };
+    data.children.push(newCat);
+    focusedId = newCat.id;
+    editingId = newCat.id;
+    persistData();
+    render();
+    requestAnimationFrame(ensureFocusedInView);
+  }
+
+  function addL1Task(cat) {
+    pushUndo();
+    const newL1 = { id: uid('t1'), title: '新任务', priority: 'medium', done: false, dueDate: '', children: [] };
+    cat.children.push(newL1);
+    cat.folded = false;
+    cat.done = false;
+    focusedId = newL1.id;
+    editingId = newL1.id;
+    persistData();
+    render();
+    requestAnimationFrame(ensureFocusedInView);
+  }
+
+  function addL2Task(cat, l1) {
+    pushUndo();
+    const newL2 = { id: uid('s2'), title: '新子任务', priority: 'medium', done: false, dueDate: '' };
+    l1.children.push(newL2);
+    l1.done = false;
+    cat.done = false;
+    focusedId = newL2.id;
+    editingId = newL2.id;
+    persistData();
+    render();
+    requestAnimationFrame(ensureFocusedInView);
+  }
+
+  function addNextLevelFromFocused() {
+    const ctx = findContext(focusedId);
+    if (!ctx || ctx.level === 0) { addCategory(); return; }
+    if (ctx.level === 1) { addL1Task(ctx.node); return; }
+    if (ctx.level === 2) { addL2Task(ctx.cat, ctx.node); return; }
+    showToast('当前已是 2级任务（最末级）');
+  }
+
+  function isBlankTask(node, level) {
+    const t = (node.title || '').trim();
+    const isDefaultTitle = !t || t === '新大类' || t === '新父任务' || t === '新任务' || t === '新子任务';
+    if (level === 3) return isDefaultTitle;
+    const hasRealChild = (node.children || []).some(ch => !isBlankTask(ch, level + 1));
+    return isDefaultTitle && !hasRealChild;
+  }
+
+  function deleteTask(id) {
+    const ctx = findContext(id);
+    if (!ctx || ctx.level === 0) return;
+    ensureTrashArray();
+    pushUndo();
+
+    const { level, node, cat, l1 } = ctx;
+    const blank = isBlankTask(node, level);
+
+    if (level === 1) {
+      const idx = data.children.findIndex(c => c.id === id);
+      data.children.splice(idx, 1);
+      if (!blank) {
+        data.trash.unshift({ trashId: uid('tr'), level: 1, type: 'cat', deletedAt: Date.now(), node });
+      }
+      focusedId = data.children[Math.max(0, idx - 1)]?.id || data.children[0]?.id || 'root';
+    } else if (level === 2) {
+      const idx = cat.children.findIndex(t => t.id === id);
+      cat.children.splice(idx, 1);
+      if (!blank) {
+        data.trash.unshift({ trashId: uid('tr'), level: 2, type: 'l1', catId: cat.id, parentTitle: cat.title, deletedAt: Date.now(), node });
+      }
+      focusedId = cat.children[Math.max(0, idx - 1)]?.id || cat.id;
+    } else if (level === 3) {
+      const idx = l1.children.findIndex(s => s.id === id);
+      l1.children.splice(idx, 1);
+      if (!blank) {
+        data.trash.unshift({ trashId: uid('tr'), level: 3, type: 'l2', catId: cat.id, l1Id: l1.id, parentTitle: l1.title, deletedAt: Date.now(), node });
+      }
+      focusedId = l1.children[Math.max(0, idx - 1)]?.id || l1.id;
+    }
+
+    persistData();
+    render();
+    showToast(blank ? '已直接删除空白任务' : '已移入垃圾箱（Ctrl+Z 撤销）');
+  }
+
+  function clearSnapClasses() {
+    document.querySelectorAll('.drop-before, .drop-after, .drop-into').forEach(el => {
+      el.classList.remove('drop-before', 'drop-after', 'drop-into');
+    });
+  }
+
+  function createNodeEl(level, node, catObj, l1Obj) {
+    const isEditing = editingId === node.id;
+    const dueCat = classifyDue(node.dueDate);
+    const dueBadgeText = formatDueBadge(node.dueDate);
+    const undoneChildren = (level === 1 || level === 2) ? getUndoneChildCount(node) : 0;
+    const checkLocked = (level === 1 || level === 2) && !node.done && undoneChildren > 0;
+    const isKeep = keepWingId === node.id;
+    const levelClass = level === 1 ? 'cat-node' : (level === 2 ? 'l1-node' : 'l2-node');
+
+    const visChildrenCount = level === 1 ? getVisibleL1(node).length : (level === 2 ? getVisibleL2(node).length : 0);
+    const isFolded = level < 3 && Boolean(node.folded) && visChildrenCount > 0;
+
+    const el = document.createElement('div');
+    el.className = `task-node ${levelClass}${level === 1 && node.isKey ? ' is-key' : ''}${isFolded ? ' is-folded' : ''}${node.done ? ' done' : ''}${focusedId === node.id ? ' focused' : ''}${isEditing ? ' editing' : ''}${isKeep ? ' keep-wing' : ''}`;
+    el.dataset.id = node.id;
+    el.dataset.level = String(level);
+    el.dataset.catId = catObj ? catObj.id : '';
+    el.dataset.l1Id = l1Obj ? l1Obj.id : '';
+    el.dataset.priority = node.priority;
+    el.draggable = !isEditing;
+
+    if (level === 1) {
+      const theme = CATEGORY_THEMES[(node.colorIdx ?? 0) % CATEGORY_THEMES.length];
+      el.style.setProperty('--cat-bg1', theme.bg1);
+      el.style.setProperty('--cat-bg2', theme.bg2);
+      el.style.setProperty('--cat-border', theme.border);
+      el.style.setProperty('--cat-accent', theme.accent);
+      el.style.setProperty('--cat-veil', theme.veil);
+      el.style.setProperty('--cat-veil-mid', theme.veilMid);
+    }
+
+    const showPrioTag = level !== 1;
+    const showDueTag = level !== 1 && Boolean(dueBadgeText);
+    const addNextTitle = level === 1 ? '添加 1级任务 (Tab)' : '添加 2级任务 (Tab)';
+    const planeX = node.isKey ? 186 : 204;
+    const origamiCardSvg = level === 1
+      ? `<div class="cat-art-svg"><svg viewBox="0 0 256 48" preserveAspectRatio="xMaxYMid slice">
+          <path d="M80 42 C 122 38, 156 32, ${planeX + 4} 22" fill="none" stroke="rgba(255,255,255,0.42)" stroke-width="0.95" stroke-dasharray="4 3.5"/>
+          <path d="M102 46 C 142 42, 170 36, ${planeX + 12} 28" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="0.75"/>
+          <g transform="translate(${planeX}, 12) rotate(-12)">
+            <polygon points="0,12 42,0 12,17" fill="rgba(255,255,255,0.58)"/>
+            <polygon points="12,17 42,0 16,24" fill="rgba(255,255,255,0.92)"/>
+            <polygon points="16,24 42,0 28,25" fill="rgba(255,255,255,0.42)"/>
+            <polyline points="0,12 42,0 28,25" fill="none" stroke="rgba(255,255,255,0.85)" stroke-width="0.65"/>
+          </g>
+        </svg></div>`
+      : '';
+
+    const wingHtml = level === 1
+      ? `
+        <button class="key-toggle-btn ${node.isKey ? 'active' : ''} ${popAnim?.nodeId === node.id && popAnim?.key === 'iskey' ? 'just-popped' : ''}" title="${node.isKey ? '取消重点标记' : '标记为重点大类'}">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L14.4 9.6L22 12L14.4 14.4L12 22L9.6 14.4L2 12L9.6 9.6L12 2Z"/></svg>
+          <span>重点</span>
+        </button>
+        <span class="dot-sep"></span>
+        <button class="wing-mini-act del" title="删除 (Del)">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"></line><line x1="18" y1="6" x2="6" y2="18"></line></svg>
+        </button>
+      `
+      : `
+        <button class="prio-dot-btn prio-opt ${node.priority === 'high' ? 'active' : ''} ${popAnim?.nodeId === node.id && popAnim?.key === 'high' ? 'just-popped' : ''}" data-set="high" title="高优先级"></button>
+        <button class="prio-dot-btn prio-opt ${node.priority === 'medium' ? 'active' : ''} ${popAnim?.nodeId === node.id && popAnim?.key === 'medium' ? 'just-popped' : ''}" data-set="medium" title="中优先级"></button>
+        <button class="prio-dot-btn prio-opt ${node.priority === 'low' ? 'active' : ''} ${popAnim?.nodeId === node.id && popAnim?.key === 'low' ? 'just-popped' : ''}" data-set="low" title="低优先级"></button>
+        <span class="dot-sep"></span>
+        <button class="due-icon-btn due-opt ${node.dueDate === getTodayStr() ? 'active' : ''} ${popAnim?.nodeId === node.id && popAnim?.key === 'today' ? 'just-popped' : ''}" data-due="today" title="今日">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"></path>
+          </svg>
+        </button>
+        <button class="due-icon-btn due-opt ${node.dueDate === getTomorrowStr() ? 'active' : ''} ${popAnim?.nodeId === node.id && popAnim?.key === 'tomorrow' ? 'just-popped' : ''}" data-due="tomorrow" title="明日">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2v4M4.93 10.93l1.41 1.41M2 18h20M19.07 10.93l-1.41 1.41"></path>
+            <path d="M8 18a4 4 0 0 1 8 0"></path>
+          </svg>
+        </button>
+        <button class="due-icon-btn due-opt ${node.dueDate === getThisFridayStr() ? 'active' : ''} ${popAnim?.nodeId === node.id && popAnim?.key === 'thisweek' ? 'just-popped' : ''}" data-due="thisweek" title="本周（本周五）">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="18" height="17" rx="2"></rect>
+            <line x1="3" y1="10" x2="21" y2="10"></line>
+            <circle cx="16" cy="15" r="1.6" fill="currentColor" stroke="none"></circle>
+          </svg>
+        </button>
+        <button class="due-icon-btn due-opt ${node.dueDate === getNextFridayStr() ? 'active' : ''} ${popAnim?.nodeId === node.id && popAnim?.key === 'nextweek' ? 'just-popped' : ''}" data-due="nextweek" title="下周（下周五）">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="13 17 18 12 13 7"></polyline>
+            <polyline points="6 17 11 12 6 7"></polyline>
+          </svg>
+        </button>
+        <span class="due-icon-btn ${popAnim?.nodeId === node.id && popAnim?.key === 'customdate' ? 'just-popped' : ''}" title="自选日期">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="18" height="18" rx="2"></rect>
+            <line x1="16" y1="2" x2="16" y2="6"></line>
+            <line x1="8" y1="2" x2="8" y2="6"></line>
+            <line x1="3" y1="10" x2="21" y2="10"></line>
+          </svg>
+          <input type="date" class="date-picker-input" value="${node.dueDate || ''}" />
+        </span>
+        <span class="dot-sep"></span>
+        <button class="wing-mini-act del" title="删除 (Del)">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"></line><line x1="18" y1="6" x2="6" y2="18"></line></svg>
+        </button>
+      `;
+
+    el.innerHTML = `
+      ${level === 1 ? `<div class="cat-art-clip">${origamiCardSvg}<div class="cat-veil"></div><span class="cat-edge-glow"></span></div>` : ''}
+      <span class="drag-grip" title="按住拖拽排序或移动"><span></span><span></span><span></span></span>
+      ${level === 1 ? '<span class="cat-swatch"></span>' : '<span class="prio-indicator"></span>'}
+      <span class="node-check${checkLocked ? ' locked' : ''}" title="${checkLocked ? `还有 ${undoneChildren} 个下级任务未完成` : '标记完成'}">
+        <svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="2 6.5 5 9.5 10 3"></polyline>
+        </svg>
+      </span>
+      ${isEditing
+        ? `<input class="node-edit-input" value="${node.title.replace(/"/g, '&quot;')}" />`
+        : `<span class="node-text" title="双击编辑文案">${node.title}</span>`
+      }
+      ${showDueTag ? `<span class="due-tag ${dueCat}">${dueBadgeText}</span>` : ''}
+      ${showPrioTag ? `<span class="prio-tag">${prioText[node.priority]}</span>` : ''}
+      ${level === 1 ? `<span class="cat-key-star" title="重点大类"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L14.4 9.6L22 12L14.4 14.4L12 22L9.6 14.4L2 12L9.6 9.6L12 2Z"/></svg></span>` : ''}
+      <div class="node-wing">${wingHtml}</div>
+      ${level < 3
+        ? (visChildrenCount > 0
+            ? `<div class="node-right-pill">
+                <button class="nrp-btn nrp-fold${isFolded ? ' is-count' : ''}" title="${isFolded ? `展开 ${visChildrenCount} 个下级任务` : '折叠下级任务'}">${isFolded ? visChildrenCount : '−'}</button>
+                <span class="nrp-sep"></span>
+                <button class="nrp-btn nrp-add add-next" title="${addNextTitle}">+</button>
+              </div>`
+            : `<button class="node-add-next-btn add-next" title="${addNextTitle}">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+              </button>`)
+        : ''}
+    `;
+
+    if (isEditing) {
+      const inp = el.querySelector('.node-edit-input');
+      requestAnimationFrame(() => { inp.focus(); inp.select(); });
+      const commit = () => {
+        const val = inp.value.trim();
+        if (val && val !== node.title) { pushUndo(); node.title = val; }
+        editingId = null;
+        persistData();
+        render();
+      };
+      inp.addEventListener('blur', commit);
+      inp.addEventListener('keydown', (e) => {
+        e.stopPropagation();
+        if (e.key === 'Enter') commit();
+        if (e.key === 'Escape') { editingId = null; render(); }
+      });
+    }
+
+    el.addEventListener('click', (e) => {
+      if (e.target.closest('.node-wing') || e.target.closest('.node-edit-input') || e.target.closest('.node-add-next-btn') || e.target.closest('.node-right-pill')) return;
+      focusedId = node.id;
+      if (e.target.closest('.node-check')) {
+        toggleTaskDone({ level, node, cat: catObj, l1: l1Obj });
+        return;
+      }
+      render();
+    });
+
+    el.addEventListener('dblclick', (e) => {
+      if (e.target.closest('button') || e.target.closest('.node-check') || e.target.closest('.node-wing')) return;
+      e.stopPropagation();
+      focusedId = node.id;
+      editingId = node.id;
+      render();
+    });
+
+    el.addEventListener('mouseleave', () => {
+      if (keepWingId === node.id) {
+        keepWingId = null;
+        popAnim = null;
+        el.classList.remove('keep-wing');
+      }
+    });
+
+    const keyBtn = el.querySelector('.key-toggle-btn');
+    if (keyBtn) {
+      keyBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        pushUndo();
+        node.isKey = !node.isKey;
+        focusedId = node.id;
+        keepWingId = node.id;
+        popAnim = { nodeId: node.id, key: 'iskey' };
+        persistData();
+        render();
+      });
+    }
+
+    el.querySelectorAll('.prio-opt').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (node.priority !== btn.dataset.set) { pushUndo(); node.priority = btn.dataset.set; persistData(); }
+        focusedId = node.id;
+        keepWingId = node.id;
+        popAnim = { nodeId: node.id, key: btn.dataset.set };
+        render();
+      });
+    });
+
+    el.querySelectorAll('.due-opt').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        pushUndo();
+        const map = { today: getTodayStr(), tomorrow: getTomorrowStr(), thisweek: getThisFridayStr(), nextweek: getNextFridayStr() };
+        const targetDate = map[btn.dataset.due] || '';
+        node.dueDate = node.dueDate === targetDate ? '' : targetDate;
+        focusedId = node.id;
+        keepWingId = node.id;
+        popAnim = { nodeId: node.id, key: btn.dataset.due };
+        persistData();
+        render();
+      });
+    });
+
+    const dateInp = el.querySelector('.date-picker-input');
+    if (dateInp) {
+      dateInp.addEventListener('click', (e) => e.stopPropagation());
+      dateInp.addEventListener('change', (e) => {
+        e.stopPropagation();
+        pushUndo();
+        node.dueDate = e.target.value || '';
+        focusedId = node.id;
+        keepWingId = node.id;
+        popAnim = { nodeId: node.id, key: 'customdate' };
+        persistData();
+        render();
+      });
+    }
+
+    const foldBtn = el.querySelector('.nrp-fold');
+    if (foldBtn) {
+      foldBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        node.folded = !node.folded;
+        persistData();
+        render();
+      });
+    }
+
+    const addNextBtn = el.querySelector('.add-next');
+    if (addNextBtn) {
+      addNextBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        node.folded = false;
+        if (level === 1) addL1Task(node);
+        else if (level === 2) addL2Task(catObj, node);
+      });
+    }
+
+    const delBtn = el.querySelector('.del');
+    if (delBtn) delBtn.addEventListener('click', (e) => { e.stopPropagation(); deleteTask(node.id); });
+
+    el.addEventListener('dragstart', (e) => {
+      dragPayload = { id: node.id, level, catId: catObj ? catObj.id : null, l1Id: l1Obj ? l1Obj.id : null };
+      el.classList.add('dragging');
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', node.id);
+    });
+    el.addEventListener('dragend', () => {
+      dragPayload = null;
+      activeSnap = null;
+      el.classList.remove('dragging');
+      clearSnapClasses();
+    });
+
+    return el;
+  }
+
+  function getSubtreeDepth(node) {
+    if (!node || !Array.isArray(node.children) || node.children.length === 0) return 0;
+    let maxChild = 0;
+    for (const ch of node.children) {
+      const d = 1 + getSubtreeDepth(ch);
+      if (d > maxChild) maxChild = d;
+    }
+    return maxChild;
+  }
+
+  function containsNodeId(node, targetId) {
+    if (!node) return false;
+    if (node.id === targetId) return true;
+    if (!Array.isArray(node.children)) return false;
+    return node.children.some(ch => containsNodeId(ch, targetId));
+  }
+
+  function hasAnyUndone(node) {
+    if (!node) return false;
+    if (!node.done) return true;
+    return (node.children || []).some(ch => hasAnyUndone(ch));
+  }
+
+  function flattenLeaves(nodes) {
+    const out = [];
+    for (const n of (nodes || [])) {
+      const sub = n.children || [];
+      delete n.colorIdx;
+      n.children = [];
+      out.push(n);
+      if (sub.length > 0) out.push(...flattenLeaves(sub));
+    }
+    return out;
+  }
+
+  function ensureUniqueCategoryColors() {
+    const used = new Set();
+    let changed = false;
+    (data.children || []).forEach((cat) => {
+      if (typeof cat.colorIdx !== 'number' || cat.colorIdx < 0 || cat.colorIdx >= CATEGORY_THEMES.length || used.has(cat.colorIdx)) {
+        let picked = -1;
+        for (let i = 0; i < CATEGORY_THEMES.length; i++) {
+          if (!used.has(i)) { picked = i; break; }
+        }
+        cat.colorIdx = picked >= 0 ? picked : (used.size % CATEGORY_THEMES.length);
+        changed = true;
+      }
+      used.add(cat.colorIdx);
+    });
+    return changed;
+  }
+
+  function normalizeSubtreeForLevel(node, newLevel) {
+    let flattened = false;
+    if (newLevel === 1) {
+      if (typeof node.colorIdx !== 'number') node.colorIdx = nextCategoryColorIdx();
+      if (!Array.isArray(node.children)) node.children = [];
+      node.children.forEach(ch => { if (normalizeSubtreeForLevel(ch, 2)) flattened = true; });
+    } else if (newLevel === 2) {
+      delete node.colorIdx;
+      const origChildren = Array.isArray(node.children) ? node.children : [];
+      const hadDeep = origChildren.some(ch => (ch.children || []).length > 0);
+      if (hadDeep) flattened = true;
+      node.children = flattenLeaves(origChildren);
+    } else {
+      delete node.colorIdx;
+      if ((node.children || []).length > 0) flattened = true;
+      node.children = [];
+    }
+    return flattened;
+  }
+
+  // Full Subtree Magnetic Drag-and-Drop (supports nesting any task + its children into another task)
+  viewport.addEventListener('dragover', (e) => {
+    if (!dragPayload) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+
+    const srcCtx = findContext(dragPayload.id);
+    if (!srcCtx || !srcCtx.node) return;
+
+    const mx = e.clientX, my = e.clientY;
+    const candidates = Array.from(treeLayout.querySelectorAll('.task-node, .node-root')).filter(el => {
+      const id = el.dataset.id;
+      if (!id || containsNodeId(srcCtx.node, id)) return false;
+      const tLvl = id === 'root' ? 0 : Number(el.dataset.level);
+      // Can drop into Root(0), 大类(1), or 1级任务(2); can reorder as sibling of any level 1..3
+      return tLvl >= 0 && tLvl <= 3;
+    });
+
+    let best = null, bestDist = 56;
+    for (const el of candidates) {
+      const r = el.getBoundingClientRect();
+      const dx = mx < r.left ? r.left - mx : (mx > r.right ? mx - r.right : 0);
+      const dy = my < r.top ? r.top - my : (my > r.bottom ? my - r.bottom : 0);
+      const dist = Math.hypot(dx, dy);
+      if (dist < bestDist) {
+        bestDist = dist;
+        const id = el.dataset.id;
+        const tLvl = id === 'root' ? 0 : Number(el.dataset.level);
+        const canInto = tLvl < 3;
+        const canSibling = tLvl > 0;
+
+        let mode;
+        if (tLvl === 0) {
+          mode = 'into';
+        } else if (canInto && canSibling) {
+          const relY = (my - r.top) / Math.max(1, r.height);
+          if (relY < 0.22) mode = 'before';
+          else if (relY > 0.78) mode = 'after';
+          else mode = 'into';
+        } else {
+          mode = my < (r.top + r.bottom) / 2 ? 'before' : 'after';
+        }
+
+        best = { el, targetId: id, targetLevel: tLvl, catId: el.dataset.catId || '', l1Id: el.dataset.l1Id || '', mode };
+      }
+    }
+
+    clearSnapClasses();
+    activeSnap = best;
+    if (activeSnap) activeSnap.el.classList.add(`drop-${activeSnap.mode}`);
+  });
+
+  viewport.addEventListener('drop', (e) => {
+    if (!dragPayload || !activeSnap) return;
+    e.preventDefault();
+    const snap = activeSnap;
+    clearSnapClasses();
+    activeSnap = null;
+
+    const srcCtx = findContext(dragPayload.id);
+    if (!srcCtx || !srcCtx.node || !srcCtx.parentArr) return;
+    if (containsNodeId(srcCtx.node, snap.targetId)) return;
+
+    const destLevel = snap.mode === 'into' ? snap.targetLevel + 1 : snap.targetLevel;
+    if (destLevel < 1 || destLevel > 3) return;
+
+    pushUndo();
+    const [moved] = srcCtx.parentArr.splice(srcCtx.index, 1);
+
+    // If a node with children is dropped directly at level 3 (2级任务), preserve its children as sibling 2级任务s
+    const overflowChildren = (destLevel === 3 && (moved.children || []).length > 0)
+      ? flattenLeaves(moved.children)
+      : [];
+    const didFlatten = normalizeSubtreeForLevel(moved, destLevel) || overflowChildren.length > 0;
+    const movedHasUndone = hasAnyUndone(moved) || overflowChildren.some(ch => !ch.done);
+
+    if (snap.mode === 'into') {
+      if (snap.targetId === 'root') {
+        data.children.push(moved);
+      } else {
+        const dstCtx = findContext(snap.targetId);
+        if (!dstCtx || !dstCtx.node) return;
+        if (!Array.isArray(dstCtx.node.children)) dstCtx.node.children = [];
+        dstCtx.node.children.push(moved, ...overflowChildren);
+        dstCtx.node.folded = false;
+        if (movedHasUndone) {
+          dstCtx.node.done = false;
+          if (dstCtx.cat) dstCtx.cat.done = false;
+        }
+        showToast(didFlatten
+          ? `已移入「${dstCtx.node.title}」下级（深层子任务已无损铺平至2级）`
+          : `已将「${moved.title}」移入「${dstCtx.node.title}」下级`);
+      }
+    } else {
+      const dstCtx = findContext(snap.targetId);
+      if (!dstCtx || !dstCtx.parentArr) return;
+      const insertIdx = snap.mode === 'after' ? dstCtx.index + 1 : dstCtx.index;
+      dstCtx.parentArr.splice(insertIdx, 0, moved, ...overflowChildren);
+      if (movedHasUndone) {
+        if (dstCtx.l1) dstCtx.l1.done = false;
+        if (dstCtx.cat) dstCtx.cat.done = false;
+      }
+      if (didFlatten) showToast('深层子任务已无损铺平至2级');
+    }
+
+    ensureUniqueCategoryColors();
+    focusedId = moved.id;
+    persistData();
+    render();
+  });
+
+  function render() {
+    renderMiniWidget();
+    renderTrash();
+    const { total, high } = getMetrics();
+    treeLayout.innerHTML = '';
+
+    const rootEl = document.createElement('div');
+    rootEl.className = `node-root${focusedId === 'root' ? ' focused' : ''}`;
+    rootEl.dataset.id = 'root';
+    rootEl.innerHTML = `
+      <div class="node-root-title">
+        <span>TODO</span>
+        <button class="root-add-btn" id="rootAddBtn" title="添加大类 (Tab)">+</button>
+      </div>
+      <div class="node-root-sub">${total} 待办 / ${high} 高优</div>
+    `;
+    rootEl.addEventListener('click', (e) => {
+      if (e.target.closest('#rootAddBtn')) { e.stopPropagation(); addCategory(); return; }
+      focusedId = 'root';
+      render();
+    });
+    treeLayout.appendChild(rootEl);
+
+    const catWrap = document.createElement('div');
+    catWrap.className = 'cat-branches';
+
+    getVisibleCats().forEach(cat => {
+      const catRow = document.createElement('div');
+      catRow.className = 'cat-row';
+      catRow.appendChild(createNodeEl(1, cat, null, null));
+
+      const visL1 = getVisibleL1(cat);
+      if (visL1.length > 0 && !cat.folded) {
+        const l1Wrap = document.createElement('div');
+        l1Wrap.className = 'l1-branches';
+        visL1.forEach(l1 => {
+          const l1Row = document.createElement('div');
+          l1Row.className = 'l1-row';
+          l1Row.appendChild(createNodeEl(2, l1, cat, null));
+
+          const visL2 = getVisibleL2(l1);
+          if (visL2.length > 0 && !l1.folded) {
+            const l2Wrap = document.createElement('div');
+            l2Wrap.className = 'l2-list';
+            visL2.forEach(l2 => l2Wrap.appendChild(createNodeEl(3, l2, cat, l1)));
+            l1Row.appendChild(l2Wrap);
+          }
+          l1Wrap.appendChild(l1Row);
+        });
+        catRow.appendChild(l1Wrap);
+      }
+      catWrap.appendChild(catRow);
+    });
+
+    treeLayout.appendChild(catWrap);
+
+    const ctx = findContext(focusedId);
+    focusLabel.textContent = ctx ? (ctx.level === 0 ? 'TODO 根节点' : ctx.node.title) : '无';
+    if (!isCollapsed) requestAnimationFrame(drawConnectors);
+  }
+
+  function drawConnectors() {
+    const layerRect = panLayer.getBoundingClientRect();
+    connectorSvg.setAttribute('width', panLayer.offsetWidth);
+    connectorSvg.setAttribute('height', panLayer.offsetHeight);
+    connectorSvg.innerHTML = '';
+    const activeIds = getActiveBranchIds(focusedId);
+    const rootEl = treeLayout.querySelector('[data-id="root"]');
+    if (!rootEl) return;
+
+    const getAnchor = (el, side) => {
+      const r = el.getBoundingClientRect();
+      return {
+        x: ((side === 'right' ? r.right : r.left) - layerRect.left) / zoom,
+        y: ((r.top + r.bottom) / 2 - layerRect.top) / zoom
+      };
+    };
+
+    const drawOrthogonal = (a, b, isActive, accentColor) => {
+      const midX = a.x + (b.x - a.x) * 0.5;
+      const dy = b.y - a.y;
+      let d;
+      if (Math.abs(dy) < 2) d = `M ${a.x} ${a.y} H ${b.x}`;
+      else {
+        const dir = dy > 0 ? 1 : -1;
+        const rad = Math.min(6, Math.abs(dy) / 2, Math.abs(midX - a.x));
+        d = `M ${a.x} ${a.y} H ${midX - rad} Q ${midX} ${a.y} ${midX} ${a.y + dir * rad} V ${b.y - dir * rad} Q ${midX} ${b.y} ${midX + rad} ${b.y} H ${b.x}`;
+      }
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      path.setAttribute('d', d);
+      path.setAttribute('fill', 'none');
+      path.setAttribute('stroke', isActive ? (accentColor || '#E34817') : '#C7C4B9');
+      path.setAttribute('stroke-width', isActive ? '2' : '1.4');
+      connectorSvg.appendChild(path);
+    };
+
+    const rootRight = getAnchor(rootEl, 'right');
+    const segments = [];
+    getVisibleCats().forEach(cat => {
+      const catEl = treeLayout.querySelector(`[data-id="${cat.id}"]`);
+      if (!catEl) return;
+      const theme = CATEGORY_THEMES[(cat.colorIdx ?? 0) % CATEGORY_THEMES.length];
+      segments.push({ a: rootRight, b: getAnchor(catEl, 'left'), active: activeIds.has(cat.id), color: theme.bg1 });
+      const catRight = getAnchor(catEl, 'right');
+
+      getVisibleL1(cat).forEach(l1 => {
+        const l1El = treeLayout.querySelector(`[data-id="${l1.id}"]`);
+        if (!l1El) return;
+        segments.push({ a: catRight, b: getAnchor(l1El, 'left'), active: activeIds.has(l1.id), color: theme.bg1 });
+        const l1Right = getAnchor(l1El, 'right');
+
+        getVisibleL2(l1).forEach(l2 => {
+          const l2El = treeLayout.querySelector(`[data-id="${l2.id}"]`);
+          if (!l2El) return;
+          segments.push({ a: l1Right, b: getAnchor(l2El, 'left'), active: activeIds.has(l2.id), color: theme.bg1 });
+        });
+      });
+    });
+
+    segments.filter(s => !s.active).forEach(s => drawOrthogonal(s.a, s.b, false, s.color));
+    segments.filter(s => s.active).forEach(s => drawOrthogonal(s.a, s.b, true, s.color));
+  }
+
+  function ensureFocusedInView() {
+    const el = treeLayout.querySelector(`[data-id="${focusedId}"]`);
+    if (!el) return;
+    const vr = viewport.getBoundingClientRect();
+    const er = el.getBoundingClientRect();
+    const pad = 28;
+    if (er.left < vr.left + pad) panX += (vr.left + pad - er.left);
+    else if (er.right > vr.right - pad) panX -= (er.right - (vr.right - pad));
+    if (er.top < vr.top + pad) panY += (vr.top + pad - er.top);
+    else if (er.bottom > vr.bottom - pad) panY -= (er.bottom - (vr.bottom - pad));
+    updatePanTransform();
+  }
+
+  // Canvas Panning
+  let panning = false, pStartX = 0, pStartY = 0, origPanX = 0, origPanY = 0;
+  viewport.addEventListener('mousedown', (e) => {
+    if (e.button !== 0) return;
+    if (e.target.closest('.task-node') || e.target.closest('.node-root') || e.target.closest('.canvas-tools') || e.target.closest('.trash-drawer')) return;
+    panning = true;
+    viewport.classList.add('panning');
+    pStartX = e.clientX; pStartY = e.clientY; origPanX = panX; origPanY = panY;
+  });
+  window.addEventListener('mousemove', (e) => {
+    if (!panning) return;
+    panX = origPanX + (e.clientX - pStartX);
+    panY = origPanY + (e.clientY - pStartY);
+    updatePanTransform();
+  });
+  window.addEventListener('mouseup', () => {
+    if (panning) { panning = false; viewport.classList.remove('panning'); }
+  });
+
+  viewport.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    if (e.ctrlKey) {
+      const delta = e.deltaY < 0 ? 0.08 : -0.08;
+      zoom = Math.max(0.6, Math.min(1.5, Number((zoom + delta).toFixed(2))));
+    } else {
+      panX -= e.deltaX;
+      panY -= e.deltaY;
+    }
+    updatePanTransform();
+  }, { passive: false });
+
+  document.getElementById('zoomInBtn').addEventListener('click', () => { zoom = Math.min(1.5, Number((zoom + 0.1).toFixed(2))); updatePanTransform(); });
+  document.getElementById('zoomOutBtn').addEventListener('click', () => { zoom = Math.max(0.6, Number((zoom - 0.1).toFixed(2))); updatePanTransform(); });
+  document.getElementById('centerCanvasBtn').addEventListener('click', centerCanvas);
+
+  // Bottom-Right Resize Handle
+  const resizeHandle = document.getElementById('resizeHandle');
+  let resizing = false, rStartX = 0, rStartY = 0, rStartW = 0, rStartH = 0;
+  resizeHandle.addEventListener('mousedown', (e) => {
+    e.stopPropagation();
+    resizing = true;
+    rStartX = e.screenX; rStartY = e.screenY;
+    rStartW = window.outerWidth; rStartH = window.outerHeight;
+  });
+  window.addEventListener('mousemove', (e) => {
+    if (!resizing) return;
+    const nw = Math.max(540, rStartW + (e.screenX - rStartX));
+    const nh = Math.max(380, rStartH + (e.screenY - rStartY));
+    window.todoDesktop?.resizeWindowLive(nw, nh);
+    syncSizeUI({ width: Math.round(nw), height: Math.round(nh) });
+  });
+  window.addEventListener('mouseup', () => {
+    if (!resizing) return;
+    resizing = false;
+    window.todoDesktop?.commitWindowSize();
+    showToast(`已记住尺寸 ${expandedSize.width}×${expandedSize.height}`);
+  });
+
+  hideDoneSwitch.addEventListener('click', async () => {
+    const next = !hideCompleted;
+    syncHideCompletedUI(next);
+    if (window.todoDesktop) await window.todoDesktop.setHideCompleted(next);
+    render();
+  });
+
+  trashBtn.addEventListener('click', (e) => { e.stopPropagation(); toggleTrashDrawer(); });
+  document.getElementById('closeTrashBtn').addEventListener('click', (e) => { e.stopPropagation(); toggleTrashDrawer(false); });
+  document.getElementById('emptyTrashBtn').addEventListener('click', (e) => { e.stopPropagation(); emptyTrash(); });
+  viewport.addEventListener('click', (e) => {
+    if (trashOpen && !e.target.closest('.trash-drawer')) toggleTrashDrawer(false);
+    if (!e.target.closest('.task-node') && !e.target.closest('.node-root') && !e.target.closest('.canvas-tools') && !e.target.closest('.trash-drawer')) {
+      if (Math.hypot(panX - origPanX, panY - origPanY) < 4) {
+        if (focusedId !== null || keepWingId !== null) {
+          focusedId = null;
+          keepWingId = null;
+          render();
+        }
+      }
+    }
+  });
+  trashBtn.addEventListener('dragover', (e) => { if (!dragPayload) return; e.preventDefault(); trashBtn.classList.add('drop-trash'); });
+  trashBtn.addEventListener('dragleave', () => trashBtn.classList.remove('drop-trash'));
+  trashBtn.addEventListener('drop', (e) => {
+    e.preventDefault();
+    trashBtn.classList.remove('drop-trash');
+    if (dragPayload) { deleteTask(dragPayload.id); dragPayload = null; }
+  });
+
+  async function applyMode(collapsed, notifyMain = true) {
+    isCollapsed = collapsed;
+    panel.classList.toggle('hidden', isCollapsed);
+    miniWidget.classList.toggle('hidden', !isCollapsed);
+    if (notifyMain && window.todoDesktop) {
+      const miniH = isCollapsed ? miniWidget.offsetHeight + 12 : undefined;
+      const res = await window.todoDesktop.setMode(isCollapsed, miniH);
+      if (res?.expandedSize) syncSizeUI(res.expandedSize);
+    }
+    if (!isCollapsed) {
+      requestAnimationFrame(() => { centerCanvas(); drawConnectors(); });
+    }
+  }
+
+  document.getElementById('collapseBtn').addEventListener('click', () => applyMode(true, true));
+  document.getElementById('mwExpandBtn').addEventListener('click', () => applyMode(false, true));
+  document.getElementById('mwWeekCell').addEventListener('click', () => applyMode(false, true));
+  document.getElementById('mwHideBtn').addEventListener('click', () => window.todoDesktop?.hideWindow());
+
+  const handleTogglePin = async () => {
+    if (!window.todoDesktop) return;
+    const pinned = await window.todoDesktop.togglePin();
+    syncPinUI(pinned);
+  };
+  mwPinBtn.addEventListener('click', handleTogglePin);
+  panelPinBtn.addEventListener('click', handleTogglePin);
+
+  document.addEventListener('keydown', (e) => {
+    if (editingId) return;
+
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+      e.preventDefault();
+      if (e.shiftKey) redo(); else undo();
+      return;
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+      e.preventDefault();
+      redo();
+      return;
+    }
+
+    if (e.key === 'Tab') {
+      e.preventDefault();
+      if (isCollapsed) { applyMode(false, true); return; }
+      addNextLevelFromFocused();
+    } else if (e.key === 'Delete' && !isCollapsed) {
+      e.preventDefault();
+      deleteTask(focusedId);
+    } else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'ArrowRight' || e.key === 'ArrowLeft') && !isCollapsed) {
+      e.preventDefault();
+      const order = getFlatOrder();
+      const idx = order.indexOf(focusedId);
+      focusedId = (e.key === 'ArrowDown' || e.key === 'ArrowRight')
+        ? order[(idx + 1) % order.length]
+        : order[(idx - 1 + order.length) % order.length];
+      render();
+      requestAnimationFrame(ensureFocusedInView);
+    } else if ((e.key === ' ' || e.key === 'Enter') && !isCollapsed) {
+      const ctx = findContext(focusedId);
+      if (ctx && ctx.level > 0) { e.preventDefault(); toggleTaskDone(ctx); }
+    } else if (['1', '2', '3'].includes(e.key) && !isCollapsed) {
+      const ctx = findContext(focusedId);
+      if (ctx && ctx.level >= 2) {
+        const nextPrio = e.key === '1' ? 'high' : e.key === '2' ? 'medium' : 'low';
+        if (ctx.node.priority !== nextPrio) { pushUndo(); ctx.node.priority = nextPrio; persistData(); render(); }
+      }
+    } else if (e.key === 'Escape') {
+      if (trashOpen) { toggleTrashDrawer(false); return; }
+      applyMode(!isCollapsed, true);
+    }
+  });
+
+  new ResizeObserver(() => {
+    if (!isCollapsed) drawConnectors();
+  }).observe(viewport);
+
+  async function init() {
+    if (window.todoDesktop) {
+      const initState = await window.todoDesktop.getInitState();
+      if (initState.data && initState.data.id === 'root') {
+        const needsSave = initState.data.schemaVersion !== 2;
+        data = migrateToV2(initState.data);
+        const deduped = ensureUniqueCategoryColors();
+        if (needsSave || deduped) window.todoDesktop.saveData(data);
+      } else {
+        ensureUniqueCategoryColors();
+        window.todoDesktop.saveData(data);
+      }
+      if (initState.windowState) {
+        syncPinUI(initState.windowState.alwaysOnTop);
+        syncSizeUI(initState.windowState.expandedSize);
+        syncHideCompletedUI(initState.windowState.hideCompleted);
+        isCollapsed = initState.windowState.collapsed;
+      }
+      window.todoDesktop.onWindowResized((size) => { syncSizeUI(size); drawConnectors(); });
+      window.todoDesktop.onModeChanged(({ collapsed, expandedSize: sz }) => {
+        if (sz) syncSizeUI(sz);
+        applyMode(collapsed, false);
+      });
+      window.todoDesktop.onPinChanged((pinned) => syncPinUI(pinned));
+    }
+    render();
+    applyMode(isCollapsed, false);
+  }
+
+  init();
+</script>
+</body>
+</html>

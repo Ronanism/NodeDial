@@ -1,0 +1,19 @@
+{
+  "name": "braun-floating-mindmap-todo",
+  "productName": "NodeDial",
+  "version": "1.0.0",
+  "description": "NodeDial — 像拨动表盘一样，把脑子里的事理顺。轻量置顶的桌面思维导图待办小工具。",
+  "main": "main.js",
+  "author": "Ronanism",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Ronanism/NodeDial.git"
+  },
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "34.5.1"
+  }
+}
